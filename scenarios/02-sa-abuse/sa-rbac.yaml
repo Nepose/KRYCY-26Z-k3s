@@ -1,0 +1,45 @@
+# Scenariusz 2: service account aplikacji ze zbyt szerokim Role (antywzorzec RBAC).
+# Punkt wyjścia atakującego: RCE w aplikacji działającej jako `web-sa`. Token tego SA
+# jest automatycznie zamontowany w podzie (automountServiceAccountToken domyślnie true),
+# więc atakujący dziedziczy wszystkie jego uprawnienia.
+#
+# Role celowo nadmiarowy: aplikacja webowa nie potrzebuje czytać Secretów ani tworzyć podów,
+# ale ktoś "na wszelki wypadek" nadał jej te prawa. To właśnie czyni token wartościowym łupem.
+# Namespace nadaje `run.sh` przez `kubectl apply -n`, dlatego nie jest tu wpisany na stałe.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: web-sa
+  labels:
+    krycy-scenario: "02-sa-abuse"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: web-sa-toobroad
+  labels:
+    krycy-scenario: "02-sa-abuse"
+rules:
+  # Nadmiarowe: odczyt wszystkich Secretów w namespace (łup).
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list"]
+  # Nadmiarowe: rozpoznanie i tworzenie podów (pivot, por. scenariusz 1/3).
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: web-sa-toobroad
+  labels:
+    krycy-scenario: "02-sa-abuse"
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: web-sa-toobroad
+subjects:
+  # Bez pola namespace: dla RoleBinding domyślnie namespace tego bindingu (ustawia go `-n`).
+  - kind: ServiceAccount
+    name: web-sa

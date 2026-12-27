@@ -1,0 +1,17 @@
+# Scenariusz 2: pod aplikacji webowej działający jako `web-sa`. Reprezentuje usługę,
+# w której atakujący uzyskał wykonanie kodu (RCE). Token SA jest zamontowany domyślnie
+# w /var/run/secrets/kubernetes.io/serviceaccount/token — to go atakujący kradnie i używa.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: webapp
+  labels:
+    app: webapp
+    krycy-scenario: "02-sa-abuse"
+spec:
+  serviceAccountName: web-sa
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sleep", "infinity"]
+  restartPolicy: Never

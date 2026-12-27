@@ -30,3 +30,30 @@
     pod=%k8s.pod.name ns=%k8s.ns.name obraz=%container.image.repository user=%user.name)
   priority: WARNING
   tags: [krycy, container, k8s, mitre_credential_access, T1528]
+
+- rule: KRYCY Połączenie na port stratum (kryptokoparka)
+  desc: >
+    Kontener nawiązuje połączenie wychodzące na port typowy dla protokołu stratum
+    (pule kryptowalut). Scenariusz 3 (kryptokoparka, Resource Hijacking).
+  condition: >
+    outbound and container
+    and fd.rport in (3333, 4444, 5555, 7777, 8333, 9999, 14444, 45560)
+  output: >
+    Połączenie na port stratum (proc=%proc.cmdline poł=%fd.name port=%fd.rport
+    kontener=%container.name pod=%k8s.pod.name ns=%k8s.ns.name obraz=%container.image.repository)
+  priority: WARNING
+  tags: [krycy, container, k8s, network, mitre_impact, T1496]
+
+- rule: KRYCY Odczyt zmiennych środowiskowych procesu
+  desc: >
+    Narzędzie powłoki czyta /proc/<pid>/environ — typowy sposób wykradania sekretów
+    przekazanych przez zmienne środowiskowe sąsiedniego procesu. Scenariusz 4 (sekrety w env).
+  condition: >
+    open_read and container
+    and fd.name glob "/proc/*/environ"
+    and proc.name in (cat, head, tail, less, more, strings, grep, xargs, sh, bash, ash, dash)
+  output: >
+    Odczyt environ procesu (proc=%proc.cmdline plik=%fd.name kontener=%container.name
+    pod=%k8s.pod.name ns=%k8s.ns.name obraz=%container.image.repository user=%user.name)
+  priority: WARNING
+  tags: [krycy, container, k8s, mitre_credential_access, T1552]
