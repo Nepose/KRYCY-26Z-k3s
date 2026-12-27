@@ -1,0 +1,61 @@
+# Scenariusz 3: Deployment koparki (ATT&CK T1610 Deploy Container, T1496 Resource Hijacking).
+# TYLKO SYMULACJA — nie łączy się z prawdziwą pulą. Odwzorowuje cztery obserwowalne cechy koparki:
+#   1. podrzucona "binarka" o nazwie typowej dla koparki (/tmp/kdevtmpfsi) + config.json — dowód na dysku,
+#   2. zapytanie DNS o domenę puli (nslookup stratum-pool),
+#   3. połączenie na port stratum 3333 do fałszywej puli w klastrze,
+#   4. obciążenie CPU (liczenie skrótów) — klasyczny Resource Hijacking.
+# Nazwa Deploymentu i kontenera "xmrig" jest sama w sobie dowodem (crictl, spec poda, Falco).
+# Limit 1 CPU: koparka obciąża jeden rdzeń, nie zabija VM-ki labu.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: xmrig
+  labels:
+    krycy-scenario: "03-cryptominer"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: xmrig
+  template:
+    metadata:
+      labels:
+        app: xmrig
+        krycy-scenario: "03-cryptominer"
+    spec:
+      containers:
+        - name: xmrig
+          image: busybox:1.37
+          env:
+            - name: POOL_HOST
+              value: "stratum-pool"
+            - name: POOL_PORT
+              value: "3333"
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -u
+              WALLET="4xDEMOwalletKRYCYniePrawdziwy000000000000000000000000"
+              echo "koparka (SYMULACJA) start, pula $POOL_HOST:$POOL_PORT"
+              # 1. podrzucenie binarki koparki do zapisywalnej warstwy (dowód w upperdir)
+              cp -p "$(command -v busybox)" /tmp/kdevtmpfsi 2>/dev/null || true
+              mkdir -p /tmp/.xmrig
+              printf '{"pool":"%s:%s","wallet":"%s","algo":"rx/0"}\n' \
+                "$POOL_HOST" "$POOL_PORT" "$WALLET" > /tmp/.xmrig/config.json
+              while true; do
+                # 2. DNS o domenę puli
+                nslookup "$POOL_HOST" >/dev/null 2>&1 || true
+                # 3. połączenie na port stratum + fałszywy login
+                printf '{"id":1,"method":"login","params":{"login":"%s"}}\n' "$WALLET" \
+                  | nc -w 3 "$POOL_HOST" "$POOL_PORT" >/dev/null 2>&1 || true
+                # 4. obciążenie CPU przez ~20 s (Resource Hijacking)
+                end=$(( $(date +%s) + 20 ))
+                while [ "$(date +%s)" -lt "$end" ]; do
+                  dd if=/dev/zero bs=1M count=64 2>/dev/null | md5sum >/dev/null
+                done
+              done
+          resources:
+            limits:
+              cpu: "1"
+              memory: "128Mi"
+      restartPolicy: Always

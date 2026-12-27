@@ -12,7 +12,8 @@ Wymagania z karty projektu:
 | Data | Narzędzie | Element projektu | Zakres (co wygenerowano / o co pytano) |
 |---|---|---|---|
 | 2026-11-11 | Claude Opus 5.5 | Szkielet repozytorium | Zapytano o stworzenie szkieletu dokumentacji do późniejszego uzupełnienia z wykorzystaniem VPSa Bartka. Model m.in. zbadał blokadę dostępu do wybranych przestrzeni w ramach non-privileged LXC i zaproponował skonfigurowanie Lima na Bartkowym MacBooku. Wygenerowano szkielet repozytorium - skrypty `infra/`, `triage/`, `tests/`, szablony `docs/` i `scenarios/`. |
-| 2026-11-11 | Claude Opus 5.5 | Logi po uruchomieniu | Claude został poproszony o zebranie logów z ręcznego uruchomienia klastra z wykorzystaniem skryptów. Agent Claude'a otrzymał limitowany dostęp do mojej VMki. | 
+| 2026-11-11 | Claude Opus 5.5 | Logi po uruchomieniu | Claude został poproszony o zebranie logów z ręcznego uruchomienia klastra z wykorzystaniem skryptów. Agent Claude'a otrzymał limitowany dostęp do mojej VMki. |
+| 2026-12-27 | Claude Opus 4.8 (Claude Code) | Scenariusze 2–4 (K.2, K.7) | Wygenerowano wykonywalne scenariusze 2 (nadużycie SA), 3 (kryptokoparka — symulacja), 4 (sekrety w env): manifesty + `run.sh` w stylu scenariusza 1, 2 nowe reguły Falco (T1496, T1552.007), uzupełniono macierz dowodów, attack-mapping i statusy. Obserwacje faz A/B zostawiono do przebiegu na klastrze (lab działa na Macu, poza zasięgiem agenta). |
 
 ## Przypadki błędnych / nieoptymalnych / niebezpiecznych propozycji
 
