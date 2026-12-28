@@ -1,0 +1,39 @@
+# Wartości chartu cilium/tetragon (wersja: TETRAGON_CHART_VERSION w infra/versions.env).
+# Polityki TracingPolicy są w policies/, nakłada je install.sh.
+
+crds:
+  # CRD instaluje sam helm, więc operator (jego jedyne zadania to CRD i PodInfo) jest zbędny:
+  # mniej RAM-u na węzłach i brak wyścigu "polityka przed CRD".
+  # Skutek uboczny: `helm uninstall` usuwa CRD, a z nimi wszystkie polityki.
+  installMethod: helm
+
+tetragonOperator:
+  enabled: false
+
+tetragon:
+  # Przestrzenie nazw i uprawnienia procesu w zdarzeniach: po ucieczce (scenariusz 1)
+  # widać, że proces działa już w przestrzeniach nazw hosta.
+  enableProcessNs: true
+  enableProcessCred: true
+
+  # Cały łańcuch przodków w zdarzeniach, nie tylko bezpośredni rodzic (domyślnie wyłączone).
+  processAncestors:
+    enabled: "base,kprobe"
+
+  # FILTR EKSPORTU. Domyślna denylista chartu odrzuca bez śladu sondy kubeletu, namespace kube-system
+  # oraz namespace "", czyli WSZYSTKIE procesy hosta. Do analizy incydentu to luka, a Falco takiego
+  # filtra nie ma, więc porównanie byłoby nierówne. Pusta lista = eksportujemy wszystko.
+  # Koszt: więcej zdarzeń (runc, containerd-shim, sondy); szum odsiewamy dopiero przy czytaniu.
+  exportDenyList: ""
+
+  # Więcej zdarzeń = szybsza rotacja. 5 kopii po 50 MB na węzeł zamiast domyślnych 5 po 10 MB.
+  exportFileMaxSizeMB: 50
+
+# Bez zmian, bo domyślne wartości chartu pasują do labu:
+#   export.mode=stdout            zdarzenia JSON w `kubectl logs -c export-stdout`
+#   tetragon.hostProcPath=/proc   węzły to pełne VM-ki, k3s działa wprost na hoście
+#   tetragon.cri.enabled=false    pod jest rozpoznawany po nazwie cgroup i przez API Kubernetesa.
+#       Gdyby zdarzenia nie miały pola `pod`: cri.enabled=true, cgidmap.enabled=true i
+#       cri.socketHostPath=/run/k3s/containerd/containerd.sock (w k3s inna ścieżka niż zwykle).
+#   rthooks.enabled=false         potrzebne tylko politykom z podSelector lub dla namespace, żeby
+#       działały od pierwszej instrukcji kontenera; polityki obserwacyjne z policies/ ich nie używają.

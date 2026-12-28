@@ -1,0 +1,42 @@
+# Scenariusz 3 (T1496 Resource Hijacking): połączenie TCP na port stratum i uruchomienie
+# podrzuconej binarki. Odpowiedniki: reguła Falco "KRYCY Połączenie na port stratum (kryptokoparka)"
+# i domyślna reguła Falco "Drop and execute new binary in container".
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: krycy-03-cryptominer
+spec:
+  kprobes:
+    # tcp_connect działa, zanim pakiet SYN trafi do netfiltra, a DNAT kube-proxy (iptables) jest
+    # właśnie tam. Widać więc adres, o który prosił proces, czyli ClusterIP usługi, nie adres poda puli.
+    # Zdarzenie oznacza PRÓBĘ połączenia, bez wyniku (reguła Falco sprawdza też wynik connect()).
+    # FILTR: tylko porty z reguły Falco. Adresów (także prywatnych) ani procesów hosta nie wykluczamy.
+    - call: tcp_connect
+      syscall: false
+      message: "KRYCY: połączenie na port stratum (T1496)"
+      tags: ["krycy", "T1496"]
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: DPort
+              values: ["3333", "4444", "5555", "7777", "8333", "9999", "14444", "45560"]
+
+    # Każde uruchomienie widać i bez polityki (process_exec); ta sonda tylko wyróżnia programy
+    # z katalogów, do których zwykle trafia podrzucona binarka.
+    # FILTR: tylko te trzy katalogi. Tetragon nie sprawdza, czy pliku nie było w obrazie (Falco: tak),
+    # więc binarki podrzuconej np. do /usr/bin ta sonda nie wyróżni; zostaje samo process_exec.
+    - call: security_bprm_check
+      syscall: false
+      message: "KRYCY: uruchomienie z katalogu tymczasowego (T1496)"
+      tags: ["krycy", "T1496"]
+      args:
+        - index: 0
+          type: linux_binprm
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: Prefix
+              values: ["/tmp/", "/var/tmp/", "/dev/shm/"]

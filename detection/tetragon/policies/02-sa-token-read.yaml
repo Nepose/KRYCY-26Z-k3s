@@ -1,0 +1,42 @@
+# Scenariusz 2 (T1528 Steal Application Access Token): otwarcie tokenu service account w podzie.
+# Odpowiednik reguły Falco "KRYCY Odczyt tokenu ServiceAccount przez narzędzie powłoki".
+#
+# fd_install = jedno zdarzenie na każde UDANE otwarcie pliku (security_file_permission dałoby
+# zdarzenie na każdy odczyt bloku). Jądro podaje ścieżkę PO rozwiązaniu dowiązań, nie tę z polecenia:
+#   polecenie: /var/run/secrets/kubernetes.io/serviceaccount/token
+#   jądro:     [/var]/run/secrets/kubernetes.io/serviceaccount/..2026_12_28_21_13_33.123/token
+# Token to dowiązanie do ..data/token, a ..data do katalogu z datą, więc przyrostek
+# "serviceaccount/token" (warunek z reguły Falco) nigdy by tu nie pasował. Stąd prefiks ORAZ przyrostek.
+# Dwa prefiksy: w obrazach z dowiązaniem /var/run -> /run (Debian, Alpine) zostaje /run/…,
+# w busybox:1.37 nie ma /var/run, więc montowanie tworzy zwykły katalog /var/run/….
+#
+# FILTR: tylko plik `token` pod tymi dwiema ścieżkami. Procesów NIE filtrujemy: w odróżnieniu od
+# Falco widać też zwykłe aplikacje czytające własny token (coredns, metrics-server, traefik…).
+# To szum; odsiewamy go przy czytaniu po process.binary. Token czytany ze ścieżki węzła
+# (/var/lib/kubelet/pods/…) nie pasuje do żadnego prefiksu, więc go nie zobaczymy.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: krycy-02-sa-token-read
+spec:
+  kprobes:
+    - call: fd_install
+      syscall: false
+      message: "KRYCY: otwarcie tokenu ServiceAccount (T1528)"
+      tags: ["krycy", "T1528"]
+      args:
+        - index: 0
+          type: int
+        - index: 1
+          type: file
+      selectors:
+        - matchArgs:
+            - index: 1
+              operator: Prefix
+              values:
+                - "/run/secrets/kubernetes.io/serviceaccount/"
+                - "/var/run/secrets/kubernetes.io/serviceaccount/"
+            - index: 1
+              operator: Postfix
+              values:
+                - "/token"
