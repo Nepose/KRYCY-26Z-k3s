@@ -1,0 +1,15 @@
+# polecenie: /Applications/Xcode.app/Contents/Developer/usr/bin/make --no-print-directory phase-b NS= POD=
+# start:     2026-12-28T21:12:27Z (UTC)
+# host:      Darwin arm64, 27.2.1
+# commit:    30c5cfc + niezacommitowane zmiany
+
+infra/phase.sh b
+lima-k3s-server (server): faza B
+lima-k3s-agent-1 (agent): faza B
+[22:12:36] Czekam na API i 2 węzeł(y) w stanie Ready…
+NAME          STATUS   ROLES           AGE     VERSION        INTERNAL-IP     EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION              CONTAINER-RUNTIME
+k3s-agent-1   Ready    <none>          7m28s   v1.37.2+k3s1   192.168.104.3   <none>        Ubuntu 24.04.5 LTS   6.8.0-147-generic (arm64)   containerd://2.3.7-k3s1
+k3s-server    Ready    control-plane   8m37s   v1.37.2+k3s1   192.168.104.1   <none>        Ubuntu 24.04.5 LTS   6.8.0-147-generic (arm64)   containerd://2.3.7-k3s1
+[22:12:36] Klaster w fazie B.
+
+# koniec:    2026-12-28T21:12:36Z (UTC), czas 9 s, kod wyjścia 0

@@ -21,6 +21,10 @@ Zasady:
 | `20261111-212013_test.log` | test end-to-end: węzły, znacznik w audit logu, wykrycie przez regułę Falco | K.1, K.4, K.7 |
 | `20261111-212057_triage.log` | triage poda demo (kolejność ulotności, suma paczki) | X.3 |
 | `20261111-212126_triage-zawartosc.log` | zawartość paczki triage: sumy OK, podrzucony plik z upperdir, procesy, audit log | X.3 |
+| `20261228-220159_up.log` | klaster od zera drugi raz, po usunięciu VM-ek: oba węzły Ready w 191 s | K.1 |
+| `20261228-221227_phase-b.log` | przełączenie na fazę B w 9 s | K.4, K.5 |
+| `20261228-221236_falco.log` | instalacja Falco (chart 9.2.2) na obu węzłach | K.4 |
+| `20261228-221333_test.log` | test end-to-end na odtworzonym klastrze | K.1, K.4, K.7 |
 | `sample-audit-selfsubjectrulesreview.json` | audit log, poziom Request: rozpoznanie uprawnień (`kubectl auth can-i --list`) | K.4 |
 | `sample-audit-pod-create.json` | audit log, poziom RequestResponse: utworzenie poda z pełną specyfikacją | K.4 |
 | `sample-falco-sa-token-read.json` | Falco: reguła projektu `KRYCY Odczyt tokenu ServiceAccount…` (T1528) | K.4, K.7 |

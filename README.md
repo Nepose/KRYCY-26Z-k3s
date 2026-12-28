@@ -14,15 +14,15 @@ Różnica między fazami daje macierz dowodów (K.3), a z niej wynikają rekomen
 | ID | Wymaganie | Gdzie | Status |
 |---|---|---|---|
 | K.1 | Odtwarzalny klaster k3s | [infra/](infra/), `make up` | ✅ od zera w ok. 3 min ([log](docs/logs/)) |
-| K.2 | 4 scenariusze ataku | [scenarios/](scenarios/) | ◐ 4/4 wykonywalne (manifesty + run.sh); obserwacje faz A/B do przebiegu na Macu |
-| K.3 | Dowody / luki / metoda dla każdego scenariusza | [docs/evidence-matrix.md](docs/evidence-matrix.md) | ☐ szablon |
+| K.2 | 4 scenariusze ataku | [scenarios/](scenarios/) | ◐ 4/4 wykonane w obu fazach (przebieg pilotażowy 2026-12-28); opis obserwacji po pomiarze końcowym |
+| K.3 | Dowody / luki / metoda dla każdego scenariusza | [docs/evidence-matrix.md](docs/evidence-matrix.md) | ◐ zebrane dane pilotażowe; macierz wypełni pomiar końcowy (`make experiment`) |
 | K.4 | Falco + audit log API servera | [detection/falco/](detection/falco/), [infra/config/phase-b/](infra/config/phase-b/) | ✅ działa, `make test` OK, [przykładowe zdarzenia](docs/logs/) |
 | K.5 | Rekomendowana konfiguracja | [docs/forensic-readiness.md](docs/forensic-readiness.md) | ☐ szkic |
 | K.6 | Procedura IR | [docs/ir-procedure.md](docs/ir-procedure.md) | ☐ szkielet |
-| K.7 | Reguły Falco ↔ ATT&CK *(nice)* | [detection/falco/rules/](detection/falco/rules/), [docs/attack-mapping.md](docs/attack-mapping.md) | ◐ 4 reguły (T1528, T1611, T1496, T1552.007) |
+| K.7 | Reguły Falco ↔ ATT&CK *(nice)* | [detection/falco/rules/](detection/falco/rules/), [docs/attack-mapping.md](docs/attack-mapping.md) | ◐ 4 reguły (T1528, T1611, T1496, T1552.007), wszystkie zadziałały w scenariuszach; mapowanie do sprawdzenia |
 | K.8 | Falco vs Tetragon *(nice)* | [detection/tetragon/](detection/tetragon/), [docs/falco-vs-tetragon.md](docs/falco-vs-tetragon.md) | ☐ |
 | X.3 | Rozszerzenie: skrypt triage IR | [triage/](triage/), `make triage` | ✅ wersja bazowa, przetestowana ([log](docs/logs/)) |
-| AI | Sekcja AI w raporcie | [docs/ai-log.md](docs/ai-log.md) | ◐ 2 przypadki wpisane, uzupełniać na bieżąco |
+| AI | Sekcja AI w raporcie | [docs/ai-log.md](docs/ai-log.md) | ◐ wpisany 1 z min. 2 przypadków; brak wpisów za scenariusz 1, port libvirt i prace z 2026-12-28 |
 
 ## Architektura labu
 
@@ -57,6 +57,7 @@ Lab działa na dwóch podłożach; wybór ustawia zmienna `TRANSPORT` (domyślni
 Wersje k3s i chartów są przypięte w [infra/versions.env](infra/versions.env).
 Przetestowane 2026-11-11: macOS 26.6 (Apple Silicon), Lima 2.2.1, k3s v1.37.2+k3s1 (containerd 2.3.7),
 Ubuntu 24.04 (jądro 6.8), Falco 0.45.2 (chart 9.2.2), kubectl 1.37.2, Helm 4.3.1.
+Ponownie 2026-12-28: macOS 27.2.1, Lima 2.3.1, kubectl 1.38.0, Helm 4.3.3 (reszta bez zmian).
 
 ## Szybki start
 
@@ -70,6 +71,7 @@ make phase-b     # faza B: audit log, eventy 24 h, retencja logów
 make falco       # telemetria runtime
 make test        # test end-to-end: węzły, audit log, wykrycie przez Falco
 
+make experiment                    # 4 scenariusze w bieżącej fazie: atak, triage, usunięcie, triage -> evidence/
 make triage NS=default POD=<pod>   # zabezpieczenie dowodów -> evidence/
 make phase-a     # powrót do domyślnej konfiguracji
 make down        # usunięcie VM-ek (dowody na węzłach przepadną)
@@ -187,7 +189,7 @@ detection/      K.4/K.7/K.8: Falco (values, reguły projektu), Tetragon
 scenarios/      K.2: po jednym katalogu na scenariusz (opis, manifesty, run.sh)
 triage/         X.3: triage.sh (stacja analityka) + node-collect.sh (węzeł)
 tests/          smoke.sh: test end-to-end labu
-tools/          record.sh: nagrywanie przebiegów do docs/logs/
+tools/          record.sh: nagrywanie przebiegów do docs/logs/, experiment.sh: przebieg pomiarowy scenariuszy
 docs/           raport: macierz dowodów, rekomendacje, procedura IR, mapowanie ATT&CK, decyzje, dziennik AI
 docs/logs/      nagrane przebiegi (make rec) i przykładowe zdarzenia: dowody do raportu
 evidence/       wyniki triage (poza gitem)

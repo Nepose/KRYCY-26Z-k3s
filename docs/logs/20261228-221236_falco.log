@@ -1,0 +1,32 @@
+# polecenie: /Applications/Xcode.app/Contents/Developer/usr/bin/make --no-print-directory falco NS= POD=
+# start:     2026-12-28T21:12:36Z (UTC)
+# host:      Darwin arm64, 27.2.1
+# commit:    30c5cfc + niezacommitowane zmiany
+
+detection/falco/install.sh
+[22:12:37] Falco: chart 9.2.2, sterownik modern_ebpf
+Release "falco" does not exist. Installing it now.
+NAME: falco
+LAST DEPLOYED: Mon Dec 28 22:12:38 2026
+NAMESPACE: falco
+STATUS: deployed
+REVISION: 1
+DESCRIPTION: Install complete
+TEST SUITE: None
+NOTES:
+Falco agents are spinning up on each node in your cluster. After a few
+seconds, they are going to start monitoring your containers looking for
+security issues.
+
+TIP:
+You can easily forward Falco events to Slack, Kafka, AWS Lambda and more with falcosidekick.
+Full list of outputs: https://github.com/falcosecurity/charts/tree/master/charts/falcosidekick.
+You can enable its deployment with `--set falcosidekick.enabled=true` or in your values.yaml.
+See: https://github.com/falcosecurity/charts/blob/master/charts/falcosidekick/values.yaml for configuration values.
+daemon set "falco" successfully rolled out
+NAME          READY   STATUS    RESTARTS   AGE   IP           NODE          NOMINATED NODE   READINESS GATES
+falco-22ppd   2/2     Running   0          55s   10.42.0.12   k3s-server    <none>           <none>
+falco-g79nt   2/2     Running   0          55s   10.42.1.7    k3s-agent-1   <none>           <none>
+[22:13:33] Zdarzenia:  kubectl -n falco logs -l app.kubernetes.io/name=falco -c falco -f
+
+# koniec:    2026-12-28T21:13:33Z (UTC), czas 57 s, kod wyjścia 0
