@@ -1,0 +1,153 @@
+# Wartości chartu fluent/fluent-bit (wersja: FLUENT_BIT_CHART_VERSION w infra/versions.env).
+# Fluent Bit na każdym węźle wysyła logi poza klaster, do collector.py na stacji analityka (K.4, K.5).
+# Adres odbiornika i token dokłada install.sh (Secret krycy-collector).
+
+testFramework:
+  enabled: false
+
+# Fluent Bit ma czytać także węzeł serwera, więc toleruje każdy taint
+tolerations:
+  - operator: Exists
+
+env:
+  - name: NODE_NAME
+    valueFrom:
+      fieldRef:
+        fieldPath: spec.nodeName
+envFrom:
+  - secretRef:
+      name: krycy-collector
+
+config:
+  # storage.path na dysku węzła: gdy odbiornik nie działa, porcje czekają zamiast przepaść
+  service: |
+    [SERVICE]
+        Daemon Off
+        Flush 1
+        Log_Level info
+        Parsers_File /fluent-bit/etc/parsers.conf
+        HTTP_Server On
+        HTTP_Listen 0.0.0.0
+        HTTP_Port 2020
+        Health_Check On
+        storage.path /var/lib/krycy-fluent-bit/chunks
+        storage.sync full
+
+  # Refresh_Interval 1: nowy pod musi zostać zauważony, zanim atakujący go usunie (domyślnie 60 s).
+  # Pominięte są tylko logi samego Fluent Bita (inaczej wysyłałby własne komunikaty o wysyłaniu).
+  # Linie dłuższe niż Buffer_Max_Size są pomijane z ostrzeżeniem w logu Fluent Bita.
+  # Linie audit logu idą bez parsowania (pole "log"), żeby zachować ich oryginalną treść.
+  inputs: |
+    [INPUT]
+        Name tail
+        Tag kube.*
+        Path /var/log/containers/*.log
+        Exclude_Path /var/log/containers/fluent-bit-*_logging_*.log
+        multiline.parser cri
+        DB /var/lib/krycy-fluent-bit/containers.db
+        Read_from_Head On
+        Refresh_Interval 1
+        Rotate_Wait 30
+        Buffer_Max_Size 8MB
+        Skip_Long_Lines On
+        storage.type filesystem
+    [INPUT]
+        Name tail
+        Tag audit
+        Path /var/lib/rancher/k3s/server/logs/audit.log
+        DB /var/lib/krycy-fluent-bit/audit.db
+        Read_from_Head On
+        Refresh_Interval 5
+        Rotate_Wait 30
+        Buffer_Max_Size 8MB
+        Skip_Long_Lines On
+        storage.type filesystem
+    [INPUT]
+        Name systemd
+        Tag journal
+        Path /var/log/journal
+        DB /var/lib/krycy-fluent-bit/journal.db
+        Read_From_Tail Off
+        storage.type filesystem
+
+  # Nazwa poda i namespace pochodzą z nazwy pliku, więc są znane nawet po usunięciu poda.
+  # Etykiety pobierane są z API, dopóki pod istnieje. Merge_Log Off: treść logu zostaje bez zmian.
+  filters: |
+    [FILTER]
+        Name kubernetes
+        Match kube.*
+        Merge_Log Off
+        Keep_Log On
+        Labels On
+        Annotations Off
+
+  outputs: |
+    [OUTPUT]
+        Name http
+        Match kube.*
+        Host ${COLLECTOR_HOST}
+        Port ${COLLECTOR_PORT}
+        URI /
+        Format json_lines
+        json_date_key ingest_time
+        json_date_format iso8601
+        Header Authorization Bearer ${COLLECTOR_TOKEN}
+        Header X-Node ${NODE_NAME}
+        Header X-Stream containers
+        Retry_Limit no_limits
+    [OUTPUT]
+        Name http
+        Match audit
+        Host ${COLLECTOR_HOST}
+        Port ${COLLECTOR_PORT}
+        URI /
+        Format json_lines
+        json_date_key ingest_time
+        json_date_format iso8601
+        Header Authorization Bearer ${COLLECTOR_TOKEN}
+        Header X-Node ${NODE_NAME}
+        Header X-Stream audit
+        Retry_Limit no_limits
+    [OUTPUT]
+        Name http
+        Match journal
+        Host ${COLLECTOR_HOST}
+        Port ${COLLECTOR_PORT}
+        URI /
+        Format json_lines
+        json_date_key ingest_time
+        json_date_format iso8601
+        Header Authorization Bearer ${COLLECTOR_TOKEN}
+        Header X-Node ${NODE_NAME}
+        Header X-Stream journal
+        Retry_Limit no_limits
+
+daemonSetVolumes:
+  - name: varlog
+    hostPath:
+      path: /var/log
+  - name: etcmachineid
+    hostPath:
+      path: /etc/machine-id
+      type: File
+  # Na agencie katalog powstaje pusty; audit log jest tylko na serwerze
+  - name: auditlog
+    hostPath:
+      path: /var/lib/rancher/k3s/server/logs
+      type: DirectoryOrCreate
+  - name: state
+    hostPath:
+      path: /var/lib/krycy-fluent-bit
+      type: DirectoryOrCreate
+daemonSetVolumeMounts:
+  - name: varlog
+    mountPath: /var/log
+    readOnly: true
+  - name: etcmachineid
+    mountPath: /etc/machine-id
+    readOnly: true
+  - name: auditlog
+    mountPath: /var/lib/rancher/k3s/server/logs
+    readOnly: true
+  - name: state
+    mountPath: /var/lib/krycy-fluent-bit
