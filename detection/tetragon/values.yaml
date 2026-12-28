@@ -20,11 +20,21 @@ tetragon:
   processAncestors:
     enabled: "base,kprobe"
 
-  # FILTR EKSPORTU. Domyślna denylista chartu odrzuca bez śladu sondy kubeletu, namespace kube-system
-  # oraz namespace "", czyli WSZYSTKIE procesy hosta. Do analizy incydentu to luka, a Falco takiego
-  # filtra nie ma, więc porównanie byłoby nierówne. Pusta lista = eksportujemy wszystko.
-  # Koszt: więcej zdarzeń (runc, containerd-shim, sondy); szum odsiewamy dopiero przy czytaniu.
-  exportDenyList: ""
+  # FILTR EKSPORTU. Domyślna denylista chartu odrzuca namespace kube-system oraz namespace "", czyli
+  # WSZYSTKIE zdarzenia procesów hosta, także trafienia polityk. Do analizy incydentu to luka.
+  # Pusta lista też się nie sprawdziła (pilotaż 2026-12-28): 96% wolumenu (73 z 76 MB na agencie w kilka minut)
+  # to start i koniec procesów hosta: runc, containerd-shim i sam triage (node-collect.sh uruchamia ~1000
+  # krótkich procesów). Kubelet rotował log co 90 s, więc zdarzenia scenariuszy wypadały z `kubectl logs`.
+  # Teraz odrzucamy tylko:
+  #   - sondy kubeletu (health_check),
+  #   - start i koniec procesów HOSTA (namespace "").
+  # Zostają: wszystkie trafienia polityk (także procesów hosta) oraz start i koniec procesów w podach.
+  # Procesy po ucieczce przez nsenter zostają w cgroup poda, więc nadal są eksportowane (pod=privesc).
+  # Ślepa plamka: proces, który opuści cgroup poda (np. systemd-run), staje się procesem hosta i jego
+  # uruchomienie nie trafi do eksportu. Falco ma tę samą lukę: jego reguły nie śledzą procesów hosta.
+  exportDenyList: |-
+    {"health_check":true}
+    {"event_set":["PROCESS_EXEC","PROCESS_EXIT"],"namespace":[""]}
 
   # Więcej zdarzeń = szybsza rotacja. 5 kopii po 50 MB na węzeł zamiast domyślnych 5 po 10 MB.
   exportFileMaxSizeMB: 50
