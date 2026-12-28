@@ -31,6 +31,8 @@ if [ -z "$NS" ] || [ -z "$POD" ]; then
   echo "Użycie: $0 -n NAMESPACE -p POD [-o KATALOG] [--no-node]" >&2; exit 2
 fi
 
+# Paczka dowodów zawiera tokeny i environ z sekretami — tylko dla właściciela (0700/0600).
+umask 077
 TS=$(date -u +%Y%m%dT%H%M%SZ)
 OUT=${OUT:-$REPO_ROOT/evidence/${TS}_${NS}_${POD}}
 mkdir -p "$OUT"
