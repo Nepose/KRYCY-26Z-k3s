@@ -31,15 +31,24 @@
   priority: WARNING
   tags: [krycy, container, k8s, mitre_credential_access, T1528]
 
+# Domyślne makro Falco `outbound` pomija adresy prywatne (RFC 1918), a więc także ClusterIP i pody.
+# Koparka łącząca się przez pośrednika (proxy) w sieci wewnętrznej byłaby niewidoczna, tak jak pula w tym labie.
+- macro: krycy_polaczenie_wychodzace
+  condition: >
+    (evt.type = connect
+     and (fd.typechar = 4 or fd.typechar = 6)
+     and fd.ip != "0.0.0.0" and fd.net != "127.0.0.0/8"
+     and (evt.rawres >= 0 or evt.res = EINPROGRESS))
+
 - rule: KRYCY Połączenie na port stratum (kryptokoparka)
   desc: >
-    Kontener nawiązuje połączenie wychodzące na port typowy dla protokołu stratum
-    (pule kryptowalut). Scenariusz 3 (kryptokoparka, Resource Hijacking).
+    Kontener nawiązuje połączenie na port typowy dla protokołu stratum (pule kryptowalut),
+    także na adres prywatny. Scenariusz 3 (kryptokoparka, Resource Hijacking).
   condition: >
-    outbound and container
-    and fd.rport in (3333, 4444, 5555, 7777, 8333, 9999, 14444, 45560)
+    krycy_polaczenie_wychodzace and container
+    and fd.sport in (3333, 4444, 5555, 7777, 8333, 9999, 14444, 45560)
   output: >
-    Połączenie na port stratum (proc=%proc.cmdline poł=%fd.name port=%fd.rport
+    Połączenie na port stratum (proc=%proc.cmdline poł=%fd.name port=%fd.sport
     kontener=%container.name pod=%k8s.pod.name ns=%k8s.ns.name obraz=%container.image.repository)
   priority: WARNING
   tags: [krycy, container, k8s, network, mitre_impact, T1496]
