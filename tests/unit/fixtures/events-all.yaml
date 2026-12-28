@@ -1,0 +1,115 @@
+apiVersion: v1
+items:
+- action: Binding
+  apiVersion: v1
+  eventTime: "2026-01-02T10:00:01.500000Z"
+  firstTimestamp: null
+  involvedObject:
+    apiVersion: v1
+    kind: Pod
+    name: ofiara
+    namespace: lab
+  kind: Event
+  lastTimestamp: null
+  message: Successfully assigned lab/ofiara to wezel-1
+  metadata:
+    creationTimestamp: "2026-01-02T10:00:01Z"
+    name: ofiara.aaaa
+    namespace: lab
+  reason: Scheduled
+  reportingComponent: default-scheduler
+  reportingInstance: default-scheduler-wezel-0
+  source: {}
+  type: Normal
+- apiVersion: v1
+  count: 1
+  eventTime: null
+  firstTimestamp: "2026-01-02T10:00:02Z"
+  involvedObject:
+    apiVersion: v1
+    fieldPath: spec.containers{tool}
+    kind: Pod
+    name: ofiara
+    namespace: lab
+  kind: Event
+  lastTimestamp: "2026-01-02T10:00:02Z"
+  message: Container image "busybox:1.37" already present on machine and can be accessed
+    by the pod
+  metadata:
+    creationTimestamp: "2026-01-02T10:00:02Z"
+    name: ofiara.1886e1a4ec9b8680
+    namespace: lab
+  reason: Pulled
+  reportingComponent: kubelet
+  reportingInstance: wezel-1
+  source:
+    component: kubelet
+    host: wezel-1
+  type: Normal
+- apiVersion: v1
+  count: 7
+  eventTime: null
+  firstTimestamp: "2026-01-02T10:00:03Z"
+  involvedObject:
+    apiVersion: v1
+    kind: Pod
+    name: ofiara
+    namespace: lab
+  kind: Event
+  lastTimestamp: "2026-01-02T10:05:00Z"
+  message: 'Back-off: kontener ''tool'' nie wstaje'
+  metadata:
+    creationTimestamp: "2026-01-02T10:00:03Z"
+    name: ofiara.niehex
+    namespace: lab
+  reason: BackOff
+  reportingComponent: kubelet
+  reportingInstance: wezel-1
+  source:
+    component: kubelet
+    host: wezel-1
+  type: Warning
+- apiVersion: v1
+  count: 1
+  eventTime: null
+  firstTimestamp: "2026-01-02T10:00:04Z"
+  involvedObject:
+    apiVersion: v1
+    kind: Pod
+    name: inny
+    namespace: obcy
+  kind: Event
+  lastTimestamp: "2026-01-02T10:00:04Z"
+  message: "linia 1\nlinia \"2\" z odwrotnym \\ ukośnikiem i dalszym ciągiem tekstu, który
+    kubectl \
+    zawija"
+  metadata:
+    creationTimestamp: "2026-01-02T10:00:04Z"
+    name: inny.bbbb
+    namespace: obcy
+  reason: Failed
+  reportingComponent: kubelet
+  reportingInstance: wezel-1
+  source:
+    component: kubelet
+    host: wezel-1
+  type: Warning
+- apiVersion: v1
+  eventTime: null
+  involvedObject:
+    kind: Pod
+    name: bez-czasu
+    namespace: lab
+  kind: Event
+  message: |-
+    reason: to nie jest klucz, tylko treść
+    drugi wiersz
+  metadata:
+    name: bez-czasu.cccc
+    namespace: lab
+  reason: Broken
+  source: {}
+  type: Normal
+kind: List
+metadata:
+  resourceVersion: ""
