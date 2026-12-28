@@ -36,6 +36,7 @@ deploy() {
 # rozwijają się dopiero w podzie. Do API idziemy busyboxowym wget z zamontowanym tokenem;
 # wget wypisze na stderr notkę "TLS certificate validation not implemented" i połączy się mimo to
 # (atakującego walidacja certyfikatu nie obchodzi).
+# shellcheck disable=SC2016  # zmienne mają się rozwinąć w podzie, nie tutaj
 attacker_cmds='
 SA=/var/run/secrets/kubernetes.io/serviceaccount
 API=https://$KUBERNETES_SERVICE_HOST:${KUBERNETES_SERVICE_PORT:-443}

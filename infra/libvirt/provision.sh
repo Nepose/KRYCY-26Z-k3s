@@ -46,7 +46,9 @@ libvirt_wsl2_check() {
   libvirt_on_wsl2 || return 0
   log "Host: WSL2 — sprawdzam zagnieżdżoną wirtualizację i systemd"
   [ -e /dev/kvm ] || die "brak /dev/kvm w WSL2: włącz nested virtualization (Windows 11, wirtualizacja w BIOS/UEFI; w %UserProfile%\\.wslconfig: [wsl2] nestedVirtualization=true), potem 'wsl --shutdown'"
-  [ -r /dev/kvm ] && [ -w /dev/kvm ] || die "brak dostępu do /dev/kvm: dodaj się do grupy kvm (sudo usermod -aG kvm \$USER) i uruchom dystrybucję ponownie"
+  if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then
+    die "brak dostępu do /dev/kvm: dodaj się do grupy kvm (sudo usermod -aG kvm \$USER) i uruchom dystrybucję ponownie"
+  fi
   [ "$(ps -p 1 -o comm= 2>/dev/null)" = systemd ] || die "systemd nie jest PID 1 w WSL2 — uruchom: infra/libvirt/wsl2-setup.sh, potem 'wsl --shutdown' w PowerShell"
   case "$REPO_ROOT" in
     /mnt/[a-z]/*) warn "repo leży na dysku Windows ($REPO_ROOT): bity wykonywalne i LF bywają gubione, a I/O jest wolne. Zalecane: sklonuj repo w systemie plików WSL2 (np. ~/KRYCY-26Z-k3s)";;
@@ -87,8 +89,8 @@ libvirt_ip() {
 
 # libvirt_wait_ssh WĘZEŁ — czeka na adres i działające SSH (cloud-init zdążył wgrać klucz).
 libvirt_wait_ssh() {
-  local vm=$1 ip="" i
-  for i in $(seq 1 60); do
+  local vm=$1 ip=""
+  for _ in $(seq 1 60); do
     ip=$(libvirt_ip "$vm"); [ -n "$ip" ] || { sleep 3; continue; }
     # shellcheck disable=SC2046
     if ssh $(lab_ssh_opts) "$LAB_USER@$ip" true 2>/dev/null; then

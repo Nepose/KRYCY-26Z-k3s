@@ -43,10 +43,10 @@ all_nodes() { echo "$SERVER $AGENTS"; }
 # stdin i stdout są przekazywane, więc można przesyłać skrypty i strumienie tar.
 node_exec() {
   local node=$1; shift
+  # shellcheck disable=SC2046,SC2029  # lab_ssh_opts celowo się dzieli na słowa; %q rozwija się tutaj, przed SSH
   case $TRANSPORT in
     lima) limactl shell --workdir / "$node" sudo "$@" ;;
     ssh)  ssh -o BatchMode=yes "$node" "sudo $(printf '%q ' "$@")" ;;
-    # shellcheck disable=SC2046  # lab_ssh_opts celowo się dzieli na słowa
     libvirt) ssh $(lab_ssh_opts) "$LAB_USER@$(libvirt_ip "$node")" "sudo $(printf '%q ' "$@")" ;;
     *)    die "nieznany TRANSPORT=$TRANSPORT (dozwolone: lima, ssh, libvirt)" ;;
   esac

@@ -32,6 +32,7 @@ deploy() {
 
 # Polecenia wykonywane JUŻ NA HOŚCIE (po przeskoczeniu z kontenera).
 # nsenter przejmuje przestrzenie nazw procesu 1 (hosta): mnt, uts, ipc, net, pid.
+# shellcheck disable=SC2016  # $(date) ma się wykonać na węźle, nie tutaj
 host_cmds='
 echo "== jesteśmy na hoście =="
 hostname

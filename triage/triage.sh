@@ -24,7 +24,9 @@ while [ $# -gt 0 ]; do
     *) echo "Użycie: $0 -n NAMESPACE -p POD [-o KATALOG] [--no-node]" >&2; exit 2 ;;
   esac
 done
-[ -n "$NS" ] && [ -n "$POD" ] || { echo "Użycie: $0 -n NAMESPACE -p POD [-o KATALOG] [--no-node]" >&2; exit 2; }
+if [ -z "$NS" ] || [ -z "$POD" ]; then
+  echo "Użycie: $0 -n NAMESPACE -p POD [-o KATALOG] [--no-node]" >&2; exit 2
+fi
 
 TS=$(date -u +%Y%m%dT%H%M%SZ)
 OUT=${OUT:-$REPO_ROOT/evidence/${TS}_${NS}_${POD}}
