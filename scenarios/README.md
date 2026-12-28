@@ -16,6 +16,16 @@ w fazie A i B, a w każdej fazie przed usunięciem poda i po nim.
 6. Porównanie obu paczek i wpis do [macierzy dowodów](../docs/evidence-matrix.md).
 7. `scenarios/<nr>/run.sh clean`: dopiero po obu pomiarach.
 
+Kroki 2–7 dla wszystkich scenariuszy, jeden po drugim, wykonuje `make experiment` ([tools/experiment.sh](../tools/experiment.sh)):
+
+```bash
+make experiment                              # w bieżącej fazie, pomiar 2 po 180 s od usunięcia
+make experiment SC=2 DELAYS="180 3900"       # tylko scenariusz 2, dodatkowo pomiar po 65 min (wygasanie eventów)
+```
+
+Skrypt nie przełącza faz. Przerywa, gdy faza A ma stary audit log albo Falco, a faza B nie ma Falco.
+Wyjście kroków i `summary.tsv` z nazwami paczek trafiają do `evidence/przebiegi-<czas>-faza-<A|B>/`.
+
 ## Kto wykonuje polecenia
 
 Gdyby atak szedł z kubeconfigu administratora, audit log pokazałby administratora, a nie atakującego.

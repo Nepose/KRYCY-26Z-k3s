@@ -5,7 +5,7 @@ export KUBECONFIG := $(CURDIR)/.kube/config
 NS  ?=
 POD ?=
 
-.PHONY: help up down kubeconfig phase-a phase-b status falco falco-remove triage test lint rec
+.PHONY: help up down kubeconfig phase-a phase-b status falco falco-remove experiment triage test lint rec
 
 help: ## Lista poleceń
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  \033[36m%-13s\033[0m %s\n", $$1, $$2}'
@@ -35,6 +35,9 @@ falco: ## Zainstaluj / zaktualizuj Falco z regułami projektu
 
 falco-remove: ## Odinstaluj Falco
 	detection/falco/install.sh --uninstall
+
+experiment: ## Pomiar w bieżącej fazie: atak, triage, usunięcie, triage (SC="1 2 3 4" DELAYS="180")
+	tools/experiment.sh
 
 triage: ## Zabezpiecz dowody z poda: make triage NS=default POD=nazwa
 	@test -n "$(NS)" -a -n "$(POD)" || { echo "Użycie: make triage NS=namespace POD=pod"; exit 2; }
