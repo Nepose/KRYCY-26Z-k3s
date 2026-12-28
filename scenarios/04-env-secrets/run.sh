@@ -5,7 +5,8 @@
 # Przebieg:
 #   deploy  — namespace, Secret (dla wariantu 2) i dwa pody: env-plain (sekret wprost w env),
 #             env-secretref (sekret przez secretKeyRef)
-#   read    — trzy drogi odczytu sekretu z env dla obu wariantów (spec poda, exec, /proc z węzła)
+#   read    — cztery drogi odczytu sekretu z env dla obu wariantów (spec poda, exec,
+#             /proc/1/environ z wnętrza kontenera, /proc z węzła)
 #   clean   — usuwa namespace (UWAGA: przed usunięciem zrób triage!)
 # Bez argumentu: deploy + read.
 #
@@ -42,7 +43,14 @@ read_secrets() {
     printf '%s: ' "$p"; kubectl exec -n "$NS" "$p" -- env | grep '^API_TOKEN='
   done
   echo
-  echo "=== DROGA 3: /proc/<pid>/environ z węzła — zdejmuje triage (container-*-environ.txt) ==="
+  echo "=== DROGA 3: /proc/1/environ z WNĘTRZA kontenera (T1552) — reguła Falco 'KRYCY Odczyt zmiennych…' ==="
+  for p in env-plain env-secretref; do
+    # potok działa w kontenerze: to cat (proces z listy w regule) otwiera /proc/1/environ
+    printf '%s: ' "$p"
+    kubectl exec -n "$NS" "$p" -- sh -c "cat /proc/1/environ | tr '\\0' '\\n' | grep '^API_TOKEN='"
+  done
+  echo
+  echo "=== DROGA 4: /proc/<pid>/environ z węzła — zdejmuje triage (container-*-environ.txt) ==="
   echo "  make triage NS=$NS POD=env-plain   # oraz POD=env-secretref"
   log "gotowe. Porównaj, gdzie wartość sekretu jest widoczna, i sprawdź audit log (faza B)"
 }

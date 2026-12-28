@@ -23,8 +23,9 @@ Porównujemy dwa warianty przekazania sekretu przez env:
 
 - [`secret.yaml`](secret.yaml) — Secret `api-credentials` (wartość DEMO) dla wariantu 2.
 - [`pods.yaml`](pods.yaml) — pody `env-plain` i `env-secretref`.
-- [`run.sh`](run.sh) — `read` pokazuje trzy drogi odczytu: spec poda (`get pod -o yaml`),
-  `kubectl exec … env`, oraz `/proc/<pid>/environ` z węzła (zdejmuje triage).
+- [`run.sh`](run.sh) — `read` pokazuje cztery drogi odczytu: spec poda (`get pod -o yaml`),
+  `kubectl exec … env`, `/proc/1/environ` z wnętrza kontenera (wyzwala regułę Falco)
+  oraz `/proc/<pid>/environ` z węzła (zdejmuje triage).
 
 Namespace zmienia zmienna `NS` (domyślnie `secrets-demo`).
 
@@ -57,17 +58,20 @@ TODO (do uzupełnienia po przebiegu na Macu). Oczekiwane:
 - **Wariant 2 — czysto.** `create pods` zapisuje tylko `secretKeyRef`; wartość Secreta jest na
   poziomie Metadata ([reguła 2](../../infra/config/phase-b/audit-policy.yaml)), więc nie trafia do
   logu ani przy tworzeniu poda, ani przy odczycie Secreta.
-- **Falco**: odczyt cudzego `/proc/<pid>/environ` wyłapuje reguła
-  `KRYCY Odczyt zmiennych środowiskowych procesu` (T1552, WARNING) — scenariusz kradzieży env
-  z sąsiedniego procesu w przejętym kontenerze.
+- **Falco**: odczyt `/proc/1/environ` z wnętrza kontenera (droga 3 w `run.sh`) wyłapuje reguła
+  `KRYCY Odczyt zmiennych środowiskowych procesu` (T1552, WARNING) — kradzież env głównego procesu
+  w przejętym kontenerze. Samo `kubectl exec … env` (droga 2) tej reguły nie wyzwala: `env` wypisuje
+  własne środowisko i nie czyta `/proc`.
+- **audit log**: oba `kubectl exec` jako `pods/exec`, z poleceniem w `requestURI` (`?command=…`).
 
 ## Luki widoczności
 - Odczyt przez `get pods` jest w audit logu (faza B), ale tylko jako „ktoś pobrał spec poda” —
   **bez informacji, że chodziło o sekret**; przy wariancie 1 wartość i tak już wyciekła do logu.
-- `kubectl exec … env` to z perspektywy audytu zwykły `pods/exec` (poziom Metadata): widać, że ktoś
-  wszedł do kontenera, ale polecenie `env` i jego wynik nie są w logu.
-- Odczyt `/proc/<pid>/environ` z węzła (np. po ucieczce ze scenariusza 1) jest poza API — bez Falco
-  niewidoczny.
+- `kubectl exec … env` to w audit logu `pods/exec` na poziomie Metadata. Polecenie **jest** widoczne
+  w `requestURI` (`?command=env`), ale jego **wynik** (wartość sekretu) nie. Przy interaktywnej powłoce
+  (`exec -it … sh`) widać tylko `command=sh`; tego, co wpisano później, w audit logu nie ma.
+- Odczyt `/proc/<pid>/environ` z węzła (np. po ucieczce ze scenariusza 1) jest poza API, a reguła
+  projektu też go nie zgłosi, bo ma warunek `container` (proces hosta go nie spełnia).
 
 ## Metoda zebrania
 `make triage` zdejmuje specyfikację poda (`20-pod/pod.yaml` — przy wariancie 1 z wartością sekretu)
