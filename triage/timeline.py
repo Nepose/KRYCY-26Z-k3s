@@ -54,7 +54,7 @@ from urllib.parse import parse_qsl, urlsplit
 from xml.sax.saxutils import escape as xml_escape
 
 NS_PER_S = 10 ** 9
-SOURCES = ("audit", "falco", "eventy", "host")
+SOURCES = ("audit", "falco", "tetragon", "eventy", "host")
 
 
 class Entry:
@@ -502,6 +502,91 @@ def load_falco(package, ns, stats):
                 yield e
 
 
+# --- Tetragon ---------------------------------------------------------------------------------------------
+# Plik tetragon-<węzeł>.jsonl.gz zbiera triage: zdarzenia procesów z namespace'u celu i wszystkie trafienia
+# polityk (process_kprobe). Start procesu (process_exec) daje wiersz, koniec (process_exit) liczymy jako pominięty.
+
+def tetragon_args(args):
+    """Argumenty funkcji jądra z polityki: ścieżka pliku, połączenie, liczby."""
+    out = []
+    for a in args or []:
+        a = as_dict(a)
+        if "file_arg" in a or "linux_binprm_arg" in a:
+            out.append(str(as_dict(a.get("file_arg") or a.get("linux_binprm_arg")).get("path")))
+        elif "sock_arg" in a:
+            s = as_dict(a["sock_arg"])
+            out.append("%s:%s -> %s:%s" % (s.get("saddr"), s.get("sport"), s.get("daddr"), s.get("dport")))
+        elif "int_arg" in a:
+            out.append(str(a["int_arg"]))
+        elif a:
+            out.append(json.dumps(a, ensure_ascii=False))
+    return ", ".join(out)
+
+
+def tetragon_files(folder):
+    names = sorted(f for f in (os.listdir(folder) if os.path.isdir(folder) else [])
+                   if f.startswith("tetragon-") and (f.endswith(".jsonl") or f.endswith(".jsonl.gz")))
+    for name in names:
+        node = re.sub(r"\.jsonl(\.gz)?$", "", name[len("tetragon-"):])
+        path = os.path.join(folder, name)
+        if os.path.getsize(path) == 0:
+            continue
+        with open(path, "rb") as f:
+            yield name, node, gzip.GzipFile(fileobj=f) if name.endswith(".gz") else f
+
+
+def load_tetragon(package, ns, stats):
+    folder = os.path.join(package, "50-telemetry")
+    found = False
+    for label, node, stream in tetragon_files(folder):
+        found = True
+        for raw in read_lines(stream, stats, label):
+            if not raw.strip():
+                continue
+            try:
+                rec = json.loads(raw.decode("utf-8", "replace"))
+                kind = next(k for k in rec if k.startswith("process_"))
+                ev = as_dict(rec[kind])
+                proc = as_dict(ev.get("process"))
+                t = parse_time(rec["time"])
+            except (ValueError, KeyError, TypeError, StopIteration):
+                stats.bad += 1
+                continue
+            pod = as_dict(proc.get("pod"))
+            binary = str(proc.get("binary") or "?")
+            cmd = " ".join(p for p in (binary, str(proc.get("arguments") or "")) if p)
+            host_mnt = dig(proc, "ns", "mnt", "is_host") is True
+            parent = os.path.basename(str(dig(ev, "parent", "binary") or ""))
+            common = [
+                "pod=%s" % show(pod.get("name")) if pod.get("name") else "bez poda (proces hosta)",
+                "kontener=%s" % show(dig(pod, "container", "name")) if dig(pod, "container", "name") else None,
+                "w przestrzeni mnt hosta" if host_mnt and pod.get("name") else None,
+                "proces nadrzędny=%s" % show(parent) if parent else None,
+                "węzeł=" + node,
+            ]
+            if pod.get("namespace") and pod.get("namespace") != ns:
+                common.append("ns=" + show(pod.get("namespace")))
+            if kind == "process_kprobe":
+                tags = [x for x in ev.get("tags") or [] if re.match(r"^T\d{4}", str(x))]
+                common.append("ATT&CK " + show(",".join(tags)) if tags else None)
+                what = ev.get("message") or ev.get("policy_name") or ev.get("function_name") or kind
+                key = ["proces: " + show(cmd), "%s(%s)" % (show(ev.get("function_name")),
+                                                           show(tetragon_args(ev.get("args"))))]
+            elif kind == "process_exec":
+                what = "uruchomienie " + os.path.basename(binary)
+                key = ["proces: " + show(cmd)]
+            else:
+                stats.read += 1
+                stats.skipped["koniec procesu (%s)" % kind] += 1
+                continue
+            e = Entry(t, "tetragon", show("uid %s / %s" % (proc.get("uid", "?"), os.path.basename(binary))),
+                      show(what), common, key)
+            e.scope = pod.get("namespace") == ns
+            yield e
+    if not found:
+        stats.notes.append("brak plików tetragon-<węzeł>.jsonl.gz (Tetragon nie działał albo faza A)")
+
+
 # --- Eventy (YAML) ----------------------------------------------------------------------------------------
 
 YAML_KEY = re.compile(r"^( *)([A-Za-z_][\w./-]*):(?: (.*))?$")
@@ -771,6 +856,7 @@ LANES = [  # klucz, nagłówek, kolor (stały dla toru, niezależnie od tego, kt
     ("komponenty", ("Komponenty", "klastra"), "#00b894"),
     ("eventy", ("Eventy", "K8s"), "#f2a600"),
     ("falco", ("Falco", "(runtime)"), "#ee7fac"),
+    ("tetragon", ("Tetragon", "(runtime)"), "#7b61ff"),
     ("host", ("Pliki", "hosta"), "#008a17"),
 ]
 FONT = "Helvetica, Arial, 'Liberation Sans', sans-serif"
@@ -1042,6 +1128,7 @@ def main(argv=None):
     entries = []
     for source, loader in (("audit", load_audit(package, ns, stats["audit"])),
                            ("falco", load_falco(package, ns, stats["falco"])),
+                           ("tetragon", load_tetragon(package, ns, stats["tetragon"])),
                            ("eventy", load_events(package, ns, stats["eventy"])),
                            ("host", load_host(package, args.host_path, stats["host"]))):
         entries += loader
@@ -1055,7 +1142,8 @@ def main(argv=None):
         title += "; audit log tylko dla: " + ", ".join(args.user)
     if phase and phase != "?":
         title += " (faza %s)" % phase
-    names = {"audit": "audit log API servera", "falco": "Falco", "eventy": "eventy K8s", "host": "lista plików hosta"}
+    names = {"audit": "audit log API servera", "falco": "Falco", "tetragon": "Tetragon", "eventy": "eventy K8s",
+             "host": "lista plików hosta"}
     missing = [names[s] for s in SOURCES if not stats[s].read]
     ctx = {"title": one_line(title), "missing": "Brak danych w paczce: %s." % ", ".join(missing) if missing else ""}
     out = {"tsv": render_tsv, "md": render_md, "svg": render_svg}[args.format](chosen, ctx)

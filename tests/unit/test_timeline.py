@@ -42,6 +42,14 @@ def falco(second, ns="lab", rule="Regula testowa", cmdline="cat /etc/shadow", po
                               "user.name": "root", "proc.cmdline": cmdline}}
 
 
+def tetragon(second, kind="process_exec", ns="lab", binary="/bin/cat", args="/etc/shadow", **more):
+    proc = {"binary": binary, "arguments": args, "uid": 0, "ns": {"mnt": {"is_host": True}},
+            "pod": {"namespace": ns, "name": "ofiara", "container": {"name": "tool"}} if ns else None}
+    ev = {"process": proc, "parent": {"binary": "/bin/sh"}}
+    ev.update(more)
+    return {kind: ev, "node_name": "wezel-1", "time": "2026-01-02T10:00:%sZ" % second}
+
+
 def jsonl(records):
     return "".join((r if isinstance(r, str) else json.dumps(r)) + "\n" for r in records)
 
@@ -346,6 +354,41 @@ class TimelineTest(unittest.TestCase):
         self.assertIn("podaj --ns albo --all", self.run_cli(rc=2)[1])
         self.assertEqual(len(self.rows("--ns", "lab")[0]), 1)
         self.run_cli("--since", "wczoraj", "--all", rc=2)
+
+    # --- Tetragon ---
+
+    def test_tetragon_kprobe_exec_and_exit(self):
+        events = [
+            tetragon("01.100000000", "process_kprobe", binary="/usr/bin/nsenter", args="--target 1 --mount",
+                     policy_name="krycy-01", function_name="__arm64_sys_setns", tags=["krycy", "T1611"],
+                     message="KRYCY: setns() z kontenera (T1611)"),
+            tetragon("01.200000000", args="/etc/shadow"),
+            tetragon("01.300000000", "process_exit"),
+            tetragon("01.400000000", binary="/bin/wget", args="--header Authorization: Bearer %s https://api" % FAKE_JWT),
+            tetragon("01.500000000", ns="inny"),
+            "to nie jest JSON",
+        ]
+        events[0]["process_kprobe"]["args"] = [{"int_arg": 3}, {"int_arg": 134217728}]
+        self.write("50-telemetry/tetragon-wezel-1.jsonl.gz", gzip.compress(jsonl(events).encode()))
+        table, err = self.rows()
+        rows = [r for r in table if r["source"] == "tetragon"]
+        self.assertEqual([r["what"] for r in rows],
+                         ["KRYCY: setns() z kontenera (T1611)", "uruchomienie cat", "uruchomienie wget"])
+        self.assertIn("__arm64_sys_setns(3, 134217728)", rows[0]["details"])
+        self.assertIn("ATT&CK T1611", rows[0]["details"])
+        self.assertIn("w przestrzeni mnt hosta", rows[1]["details"])
+        self.assertNotIn(FAKE_JWT, "\n".join(r["details"] for r in rows))
+        self.assertRegex(rows[2]["details"], r"Bearer \[pominięto token, \d+ znaków\]")
+        # 5 zdarzeń JSON: 3 wybrane, koniec procesu i inny namespace pominięte jawnie; linia tekstu nieczytelna
+        self.assertEqual(self.balance(err, "tetragon"), (5, 3, 2, 1))
+        self.assertIn("koniec procesu (process_exit): 1", err)
+        self.assertIn("poza namespace: 1", err)
+
+    def test_tetragon_missing_is_reported(self):
+        self.put_audit([audit("a1", "01.0")])
+        out, err = self.run_cli("--format", "svg")
+        self.assertIn("brak plików tetragon", err)
+        self.assertIn("Tetragon", out)    # „Brak danych w paczce: …, Tetragon” na rysunku
 
 
 if __name__ == "__main__":
