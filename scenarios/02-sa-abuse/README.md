@@ -29,11 +29,13 @@ Namespace, nazwę poda i SA można zmienić zmiennymi `NS`, `POD`, `SA`.
 
 ## Procedura pomiaru (obie fazy)
 
-1. `make phase-a` (lub `phase-b`) i — dla fazy B — `make falco`.
-2. `scenarios/02-sa-abuse/run.sh` — wykonaj atak.
-3. `make triage NS=apps POD=webapp` — zabezpiecz dowody **przed** usunięciem poda.
-4. Zajrzyj do `evidence/…/` oraz do źródeł telemetrii (audit log, logi Falco).
-5. `run.sh clean` — dopiero po triage.
+Zasady wspólne i kolejność faz: [scenarios/README.md](../README.md).
+
+1. `scenarios/02-sa-abuse/run.sh`: atak.
+2. `make triage NS=apps POD=webapp`: pomiar 1, pod istnieje.
+3. `scenarios/02-sa-abuse/run.sh delete`: pod znika (rutynowy restart, zespół nie wie o incydencie).
+4. `make triage NS=apps POD=webapp`: pomiar 2, po usunięciu.
+5. `run.sh clean`: dopiero po obu pomiarach.
 
 ## Obserwacje
 

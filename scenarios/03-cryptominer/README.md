@@ -15,28 +15,32 @@
 
 ```bash
 export KUBECONFIG=$PWD/.kube/config
-scenarios/03-cryptominer/run.sh          # deploy + observe
+scenarios/03-cryptominer/run.sh          # setup + deploy + observe
 # albo krok po kroku:
+scenarios/03-cryptominer/run.sh setup
 scenarios/03-cryptominer/run.sh deploy
 scenarios/03-cryptominer/run.sh observe
 ```
 
+- [`attacker.yaml`](attacker.yaml) — konto atakującego `ci-deployer`: tylko Deploymenty w namespace.
 - [`pool.yaml`](pool.yaml) — fałszywa pula: Deployment + Service `stratum-pool` nasłuchujący na 3333.
   Daje domenę DNS (`stratum-pool.<ns>.svc`) i otwarty port, więc połączenie się udaje.
 - [`miner.yaml`](miner.yaml) — Deployment `xmrig` (T1610). Kontener busybox: podrzuca
-  `/tmp/kdevtmpfsi` i `/tmp/.xmrig/config.json`, w pętli robi `nslookup` puli, łączy się `nc` na 3333
-  i liczy skróty, obciążając 1 rdzeń (T1496). Limit CPU 1 rdzeń — nie zabija VM-ki labu.
-- [`run.sh`](run.sh) — `deploy` stawia pulę i koparkę; `observe` pokazuje `kubectl top`, podrzuconą
+  `/tmp/kdevtmpfsi` i `/tmp/.xmrig/config.json`, uruchamia tę binarkę (liczy skróty, obciążając 1 rdzeń, T1496),
+  robi `nslookup` puli i utrzymuje stałe połączenie `nc` na port 3333. Limit CPU 1 rdzeń — nie zabija VM-ki labu.
+- [`run.sh`](run.sh) — `setup` stawia pulę i konto atakującego, `deploy` koparkę; `observe` pokazuje `kubectl top`, podrzuconą
   binarkę i config. Namespace zmienia zmienna `NS` (domyślnie `mining-sim`).
 
 ## Procedura pomiaru (obie fazy)
 
-1. `make phase-a` (lub `phase-b`) i — dla fazy B — `make falco`.
-2. `scenarios/03-cryptominer/run.sh` — postaw koparkę.
-3. `make triage NS=mining-sim POD=<pod koparki>` — zabezpiecz dowody **przed** usunięciem.
-   Nazwę poda poda `observe` albo `kubectl get pod -n mining-sim -l app=xmrig`.
-4. Zajrzyj do `evidence/…/` (zwłaszcza `30-node/container-*-upperdir.tar` i `-sockets.txt`) oraz telemetrii.
-5. `run.sh clean` — dopiero po triage.
+Zasady wspólne i kolejność faz: [scenarios/README.md](../README.md).
+
+1. `scenarios/03-cryptominer/run.sh`: koparka. Skrypt wypisuje nazwę poda, potrzebną w kolejnych krokach.
+2. `make triage NS=mining-sim POD=<pod koparki>`: pomiar 1, pod istnieje. Zajrzyj zwłaszcza do
+   `30-node/container-*-processes.tsv`, `-sockets.txt` i `-upperdir.tar`.
+3. `scenarios/03-cryptominer/run.sh delete`: atakujący usuwa Deployment.
+4. `make triage NS=mining-sim POD=<ten sam pod>`: pomiar 2, po usunięciu.
+5. `run.sh clean`: dopiero po obu pomiarach.
 
 ## Obserwacje
 
@@ -52,7 +56,8 @@ TODO (do uzupełnienia po przebiegu na Macu). Oczekiwane:
 - **audit log API servera**: `create deployments.apps` (poziom RequestResponse) z pełną specyfikacją
   koparki — dowód „kto i kiedy postawił koparkę” (`user.username`, `sourceIPs`, obraz, komenda).
 - **Falco**: reguła `KRYCY Połączenie na port stratum (kryptokoparka)` (T1496, WARNING) na połączenie
-  na :3333; dodatkowo warto odnotować reguły **domyślne** Falco (np. nieoczekiwany ruch wychodzący).
+  na :3333; dodatkowo warto odnotować reguły **domyślne** Falco (np. uruchomienie binarki spoza obrazu,
+  `Drop and execute new binary in container`).
 - **metrics-server**: `kubectl top pod` pokazuje ~100% jednego rdzenia — ale to obserwacja na żywo,
   nie dowód utrwalony (patrz luki).
 
@@ -67,6 +72,6 @@ TODO (do uzupełnienia po przebiegu na Macu). Oczekiwane:
 
 ## Metoda zebrania
 `make triage` zabiera zapisywalną warstwę FS (`30-node/container-*-upperdir.tar`), czyli podrzuconą
-binarkę `kdevtmpfsi` i `config.json`, oraz gniazda sieciowe kontenera (`-sockets.txt`, połączenie na
+binarkę `kdevtmpfsi` i `config.json`, listę procesów (`-processes.tsv`, `EXE` = `/tmp/kdevtmpfsi`) oraz gniazda sieciowe kontenera (`-sockets.txt`, połączenie na
 :3333). W fazie B dochodzi wycinek audit logu (create Deploymentu) i zdarzeń Falco. Wynik zbiorczy:
 [docs/evidence-matrix.md](../../docs/evidence-matrix.md).

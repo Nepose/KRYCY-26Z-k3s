@@ -195,7 +195,8 @@ evidence/       wyniki triage (poza gitem)
 
 ## Zasady pracy
 
-- Każdy scenariusz: `run.sh` + opis w README katalogu + wpis w macierzy dowodów, w obu fazach.
+- Każdy scenariusz: `run.sh` + opis w README katalogu + wpis w macierzy dowodów, w obu fazach, przed usunięciem poda
+  i po nim ([procedura pomiaru](scenarios/README.md)).
 - Dowody (`evidence/`) nie trafiają do gita; do raportu idą wycinki z zamaskowanymi sekretami.
 - Każde użycie AI i każdą błędną propozycję AI zapisujemy od razu w [docs/ai-log.md](docs/ai-log.md).
 - Przed commitem: `make lint`; po zmianach w `infra/` także `make up && make test`.

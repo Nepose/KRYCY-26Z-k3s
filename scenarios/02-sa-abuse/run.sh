@@ -6,15 +6,14 @@
 #   deploy  — namespace, web-sa + nadmiarowy Role/RoleBinding, sekret-łup, pod aplikacji
 #   abuse   — z wnętrza poda (symulacja RCE): odczyt tokenu SA, a następnie — z tym tokenem —
 #             rozpoznanie uprawnień (SelfSubjectRulesReview), lista podów i kradzież sekretu
+#   delete  — usuwa samego poda (np. zespół restartuje aplikację); potem drugi triage
 #   clean   — usuwa namespace (UWAGA: przed usunięciem zrób triage!)
 # Bez argumentu: deploy + abuse.
 #
 # Scenariusz uruchamiamy dwa razy: w fazie A (make phase-a) i w fazie B (make phase-b).
 # Zebranie dowodów: make triage NS=$NS POD=$POD.
-# shellcheck source=infra/lib.sh
-source "$(dirname "$0")/../../infra/lib.sh"
-need kubectl
-export KUBECONFIG=${KUBECONFIG:-$KUBECONFIG_PATH}
+# shellcheck source=scenarios/lib.sh
+source "$(dirname "$0")/../lib.sh"
 
 NS=${NS:-apps}
 POD=${POD:-webapp}
@@ -62,7 +61,13 @@ echo "== koniec =="
 abuse() {
   log "scenariusz 2: z wnętrza poda kradnę token SA i odpytuję nim API servera"
   kubectl exec -n "$NS" "$POD" -- sh -c "$attacker_cmds"
-  log "gotowe. Teraz: make triage NS=$NS POD=$POD, potem porównaj fazy A/B"
+  log "gotowe. Teraz: make triage NS=$NS POD=$POD, potem $0 delete i drugi triage"
+}
+
+delete_pod() {
+  log "scenariusz 2: usuwam poda $POD (rutynowe działanie zespołu, bez wiedzy o incydencie)"
+  kubectl delete pod -n "$NS" "$POD" --timeout=120s
+  after_delete "$NS" "$POD"
 }
 
 clean() {
@@ -73,7 +78,8 @@ clean() {
 case ${1:-all} in
   deploy) deploy ;;
   abuse)  abuse ;;
+  delete) delete_pod ;;
   clean)  clean ;;
   all)    deploy; abuse ;;
-  *) echo "Użycie: $0 [deploy|abuse|clean]" >&2; exit 2 ;;
+  *) echo "Użycie: $0 [deploy|abuse|delete|clean]" >&2; exit 2 ;;
 esac

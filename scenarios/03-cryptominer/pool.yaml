@@ -2,6 +2,7 @@
 # pulą wydobywczą (względy etyczne i regulaminy dostawców), koparka łączy się tutaj. Daje to
 # domenę DNS do rozwiązania (stratum-pool.<ns>.svc) i otwarty port 3333, więc połączenie się udaje
 # i Falco widzi je jako nawiązane. Prosty listener: w pętli przyjmuje po jednym połączeniu.
+# stdin z FIFO: bez niego nc od razu dostaje EOF, zamyka swoją stronę i koparka się rozłącza.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -24,7 +25,10 @@ spec:
           image: busybox:1.37
           command: ["sh", "-c"]
           args:
-            - while true; do nc -l -p 3333 >/dev/null 2>&1 || sleep 1; done
+            - |
+              mkfifo /tmp/stdin
+              exec 3<>/tmp/stdin
+              while true; do nc -l -p 3333 <&3 >/dev/null 2>&1 || sleep 1; done
           ports:
             - containerPort: 3333
 ---

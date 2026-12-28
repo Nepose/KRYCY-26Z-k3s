@@ -1,0 +1,37 @@
+# Scenariusz 4: konto przejęte przez atakującego. Podgląd podów i wejście do kontenera,
+# BEZ prawa do odczytu Secretów; sekrety z env i tak są dla niego dostępne.
+# W audit logu widać je jako system:serviceaccount:<namespace>:dev-viewer.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: dev-viewer
+  labels:
+    krycy-scenario: "04-env-secrets"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: dev-viewer
+  labels:
+    krycy-scenario: "04-env-secrets"
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    verbs: ["get", "create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: dev-viewer
+  labels:
+    krycy-scenario: "04-env-secrets"
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: dev-viewer
+subjects:
+  - kind: ServiceAccount
+    name: dev-viewer

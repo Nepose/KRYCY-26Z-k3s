@@ -1,8 +1,8 @@
 # Scenariusz 3: Deployment koparki (ATT&CK T1610 Deploy Container, T1496 Resource Hijacking).
 # TYLKO SYMULACJA — nie łączy się z prawdziwą pulą. Odwzorowuje cztery obserwowalne cechy koparki:
-#   1. podrzucona "binarka" o nazwie typowej dla koparki (/tmp/kdevtmpfsi) + config.json — dowód na dysku,
+#   1. podrzucona i URUCHOMIONA binarka o nazwie typowej dla koparki (/tmp/kdevtmpfsi) + config.json,
 #   2. zapytanie DNS o domenę puli (nslookup stratum-pool),
-#   3. połączenie na port stratum 3333 do fałszywej puli w klastrze,
+#   3. stałe połączenie na port stratum 3333 do fałszywej puli w klastrze (jak prawdziwa koparka),
 #   4. obciążenie CPU (liczenie skrótów) — klasyczny Resource Hijacking.
 # Nazwa Deploymentu i kontenera "xmrig" jest sama w sobie dowodem (crictl, spec poda, Falco).
 # Limit 1 CPU: koparka obciąża jeden rdzeń, nie zabija VM-ki labu.
@@ -38,21 +38,23 @@ spec:
               WALLET="4xDEMOwalletKRYCYniePrawdziwy000000000000000000000000"
               echo "koparka (SYMULACJA) start, pula $POOL_HOST:$POOL_PORT"
               # 1. podrzucenie binarki koparki do zapisywalnej warstwy (dowód w upperdir)
-              cp -p "$(command -v busybox)" /tmp/kdevtmpfsi 2>/dev/null || true
+              cp -p "$(command -v busybox)" /tmp/kdevtmpfsi || exit 1
               mkdir -p /tmp/.xmrig
               printf '{"pool":"%s:%s","wallet":"%s","algo":"rx/0"}\n' \
                 "$POOL_HOST" "$POOL_PORT" "$WALLET" > /tmp/.xmrig/config.json
+              # 4. obciążenie CPU (Resource Hijacking) podrzuconą binarką. To kopia busyboxa, więc argv[0]
+              #    wybiera applet; proces ma nazwę kdevtmpfsi i exe=/tmp/kdevtmpfsi (widzi to Falco i triage)
+              (exec -a sha256sum /tmp/kdevtmpfsi /dev/zero) &
+              # FIFO otwarte do odczytu i zapisu nie daje EOF, więc nc trzyma połączenie
+              mkfifo /tmp/.xmrig/stdin
+              exec 3<>/tmp/.xmrig/stdin
               while true; do
                 # 2. DNS o domenę puli
                 nslookup "$POOL_HOST" >/dev/null 2>&1 || true
-                # 3. połączenie na port stratum + fałszywy login
-                printf '{"id":1,"method":"login","params":{"login":"%s"}}\n' "$WALLET" \
-                  | nc -w 3 "$POOL_HOST" "$POOL_PORT" >/dev/null 2>&1 || true
-                # 4. obciążenie CPU przez ~20 s (Resource Hijacking)
-                end=$(( $(date +%s) + 20 ))
-                while [ "$(date +%s)" -lt "$end" ]; do
-                  dd if=/dev/zero bs=1M count=64 2>/dev/null | md5sum >/dev/null
-                done
+                # 3. fałszywy login i stałe połączenie na port stratum; po zerwaniu łączymy się ponownie
+                printf '{"id":1,"method":"login","params":{"login":"%s"}}\n' "$WALLET" >&3
+                nc "$POOL_HOST" "$POOL_PORT" <&3 >/dev/null 2>&1 || true
+                sleep 5
               done
           resources:
             limits:

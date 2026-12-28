@@ -1,0 +1,33 @@
+# Scenariusz 3: konto przejęte przez atakującego. Może tworzyć Deploymenty w swoim namespace.
+# W audit logu widać je jako system:serviceaccount:<namespace>:ci-deployer.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ci-deployer
+  labels:
+    krycy-scenario: "03-cryptominer"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ci-deployer
+  labels:
+    krycy-scenario: "03-cryptominer"
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "create", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ci-deployer
+  labels:
+    krycy-scenario: "03-cryptominer"
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ci-deployer
+subjects:
+  - kind: ServiceAccount
+    name: ci-deployer
