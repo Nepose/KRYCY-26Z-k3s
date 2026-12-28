@@ -5,9 +5,12 @@
 # Kolejność (od najbardziej ulotnych):
 #   10 logi kontenerów (znikają razem z podem)
 #   20 specyfikacja i stan poda
-#   30 węzeł: crictl inspect, procesy i połączenia kontenera, zapisywalna warstwa FS, logi z dysku, journal k3s
+#   30 węzeł: crictl inspect, procesy i połączenia kontenera, zapisywalna warstwa FS, logi z dysku, journal k3s,
+#      ostatnio zmienione pliki hosta (skutki ucieczki z kontenera)
 #   40 kontekst klastra: eventy (TTL!), service account, RBAC, NetworkPolicy
 #   50 telemetria: audit log API servera, zdarzenia Falco z węzła poda
+# Gdy poda już nie ma, nie wiadomo, na którym węźle działał: kroki 30 i 50 obejmują wtedy wszystkie węzły
+# (katalogi 30-node-<węzeł>/).
 # Skrypt tylko czyta (żadnych exec do kontenera); każdy krok jest logowany w collection.log.
 # shellcheck source=infra/lib.sh
 source "$(dirname "$0")/../infra/lib.sh"
@@ -59,7 +62,7 @@ collect 00-cluster-version.txt kubectl version
 POD_EXISTS=1
 kubectl get pod -n "$NS" "$POD" >/dev/null 2>&1 || POD_EXISTS=0
 if [ "$POD_EXISTS" -eq 0 ]; then
-  warn "Pod $NS/$POD nie istnieje. Logi, stan i FS kontenera są już utracone; zbieram kontekst klastra."
+  warn "Pod $NS/$POD nie istnieje. Logi, stan i FS kontenera są już utracone; zbieram to, co zostało na węzłach i w klastrze."
   echo "POD NIE ISTNIAŁ W CHWILI TRIAGE" >> "$OUT/00-metadata.txt"
 fi
 
@@ -82,20 +85,25 @@ if [ "$POD_EXISTS" -eq 1 ]; then
 fi
 
 # --- 30: węzeł ---
-if [ "$NODE_LEVEL" -eq 1 ] && [ -n "$NODE" ]; then
-  log "Zbieram dowody z węzła $NODE"
+NODES=$NODE
+[ "$POD_EXISTS" -eq 1 ] || NODES=$(all_nodes)
+for n in $NODES; do
+  [ "$NODE_LEVEL" -eq 1 ] || break
+  dir=30-node
+  [ "$POD_EXISTS" -eq 1 ] || dir=30-node-$n
+  log "Zbieram dowody z węzła $n"
   rc=0
   # shellcheck disable=SC2086  # CIDS to lista rozdzielona spacjami
-  node_exec "$NODE" bash -s -- "$NS" "$POD" "$POD_UID" $CIDS \
-    < "$REPO_ROOT/triage/node-collect.sh" > "$OUT/30-node.tar" 2>> "$LOG.stderr" || rc=$?
+  node_exec "$n" bash -s -- "$NS" "$POD" "${POD_UID:--}" $CIDS \
+    < "$REPO_ROOT/triage/node-collect.sh" > "$OUT/$dir.tar" 2>> "$LOG.stderr" || rc=$?
   if [ "$rc" -eq 0 ]; then
-    mkdir -p "$OUT/30-node"
-    tar -xf "$OUT/30-node.tar" -C "$OUT/30-node" && rm -f "$OUT/30-node.tar"
+    mkdir -p "$OUT/$dir"
+    tar -xf "$OUT/$dir.tar" -C "$OUT/$dir" && rm -f "$OUT/$dir.tar"
   else
-    warn "zbieranie z węzła nie powiodło się (szczegóły: collection.log.stderr)"
+    warn "zbieranie z węzła $n nie powiodło się (szczegóły: collection.log.stderr)"
   fi
-  printf '%s\trc=%s\t30-node/\twęzeł %s\n' "$(date -u +%FT%TZ)" "$rc" "$NODE" >> "$LOG"
-fi
+  printf '%s\trc=%s\t%s/\twęzeł %s\n' "$(date -u +%FT%TZ)" "$rc" "$dir" "$n" >> "$LOG"
+done
 
 # --- 40: kontekst klastra ---
 collect 40-cluster/events-namespace.txt kubectl get events -n "$NS" --sort-by=.lastTimestamp -o wide
@@ -118,10 +126,14 @@ if grep -q '/audit-' "$OUT/50-telemetry/audit-files.txt"; then
   collect 50-telemetry/audit-rotated.tar.gz node_raw "$SERVER" sh -c \
     'cd /var/lib/rancher/k3s/server/logs && tar -czf - audit-*.log*'
 fi
-if [ -n "$NODE" ] && kubectl get ns falco >/dev/null 2>&1; then
-  FALCO_POD=$(kubectl get pods -n falco -l app.kubernetes.io/name=falco \
-    --field-selector "spec.nodeName=$NODE" -o name 2>/dev/null | head -1)
-  [ -n "$FALCO_POD" ] && collect "50-telemetry/falco-$NODE.jsonl" kubectl logs -n falco "$FALCO_POD" -c falco
+if kubectl get ns falco >/dev/null 2>&1; then
+  for n in $NODES; do
+    FALCO_POD=$(kubectl get pods -n falco -l app.kubernetes.io/name=falco \
+      --field-selector "spec.nodeName=$n" -o name 2>/dev/null | head -1)
+    if [ -n "$FALCO_POD" ]; then
+      collect "50-telemetry/falco-$n.jsonl" kubectl logs -n falco "$FALCO_POD" -c falco
+    fi
+  done
 fi
 
 # --- Sumy kontrolne i paczka ---

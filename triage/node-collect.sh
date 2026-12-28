@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Część węzłowa triage (X.3). triage.sh przesyła ten skrypt na stdin węzła i uruchamia jako root:
 #   bash -s -- NAMESPACE POD POD_UID [CONTAINER_ID...]
+# POD_UID "-" = nieznany (pod już nie istnieje): szukamy pozostałych logów po samej nazwie.
 # Wynik: archiwum tar na stdout. Wszystkie komunikaty idą na stderr.
 set -uo pipefail
 NS=$1; POD=$2; POD_UID=$3; shift 3
@@ -15,8 +16,12 @@ c crictl-pods.txt k3s crictl pods
 c crictl-ps-a.txt k3s crictl ps -a
 
 # Logi poda prosto z dysku węzła (z rotowanymi plikami i poprzednimi instancjami kontenerów)
-d="/var/log/pods/${NS}_${POD}_${POD_UID}"
-[ -d "$d" ] && tar -C /var/log/pods -cf "$T/var-log-pods.tar" "$(basename "$d")"
+logs=()
+for d in "/var/log/pods/${NS}_${POD}_"*; do
+  [ -d "$d" ] || continue
+  if [ "$POD_UID" = - ] || [ "${d##*_}" = "$POD_UID" ]; then logs+=("$(basename "$d")"); fi
+done
+[ "${#logs[@]}" -gt 0 ] && tar -C /var/log/pods -cf "$T/var-log-pods.tar" "${logs[@]}"
 
 for id in "$@"; do
   s=${id:0:13}
@@ -47,6 +52,15 @@ for id in "$@"; do
   upper=$(grep -o 'upperdir=[^,]*' "/proc/$pid/mountinfo" | head -1 | cut -d= -f2)
   [ -n "$upper" ] && [ -d "$upper" ] && tar -C "$upper" -cf "$T/container-$s-upperdir.tar" .
 done
+
+# Pliki hosta zmienione w ostatnich 24 h: skutki ucieczki z kontenera (np. marker ze scenariusza 1).
+# Szukamy po ctime, bo mtime atakujący łatwo podrobi (touch -d). Bez warstw kontenerów i logów.
+{
+  printf 'CTIME\tMTIME\tUSER\tMODE\tSIZE\tPATH\n'
+  find / -xdev \( -path /var/lib/rancher/k3s/agent/containerd -o -path /var/lib/kubelet/pods \
+    -o -path /var/log -o -path "$T" \) -prune -o -type f -cmin -1440 \
+    -printf '%C+\t%T+\t%u\t%m\t%s\t%p\n'
+} > "$T/host-recent-files.tsv" 2>> "$T/errors.txt"
 
 c journal-k3s.txt journalctl -u k3s -u k3s-agent --since "-24h" -o short-iso-precise --no-pager
 
