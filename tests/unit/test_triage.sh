@@ -41,6 +41,7 @@ case "$*" in
   "config current-context") echo atrapa ;;
   version) echo "Client Version: atrapa" ;;
   "get ns falco") [ "$STUB_FALCO" = 1 ] ;;
+  "get ns tetragon") [ "${STUB_TETRAGON:-0}" = 1 ] ;;
   "get pods -n falco "*)
     node=${*##*spec.nodeName=}; echo "pod/falco-${node%% *}" ;;
   "logs -n falco "*) echo '{"rule":"atrapa"}' ;;
@@ -100,6 +101,9 @@ PY
         ;;
       *) tar -C "$W" -cf - hostname.txt args.txt ;;
     esac ;;
+  "sh -c "*"/var/log/tetragon"*)
+    # filtr Tetragona: ostatni argument to namespace celu
+    echo "{\"process_kprobe\":{\"process\":{\"pod\":{\"namespace\":\"${!#}\"}}},\"node_name\":\"$node\"}" | gzip -c ;;
   "sh -c "*"gzip -c"*)
     [ "$STUB_AUDIT" = 1 ] || { echo "brak audit logu (faza A?)" >&2; exit 3; }
     echo '{"auditID":"biezacy"}' | gzip -c ;;
@@ -118,6 +122,8 @@ chmod +x "$TMP/bin/kubectl" "$TMP/bin/limactl"
 export PATH="$TMP/bin:$PATH" KUBECONFIG="$TMP/nie-ma-takiego-kubeconfigu"
 export TRANSPORT=lima SERVER=wezel-0 AGENTS=wezel-1
 export STUB_CALLS="$TMP/calls.log" STUB_UNKNOWN="$TMP/unknown.log"
+# Domyślnie triage czyta evidence/central z repo, czyli prawdziwe logi tej stacji; test ich nie dotyka
+export CENTRAL_DIR="$TMP/brak-logow-centralnych"
 if [ "$(command -v kubectl)" != "$TMP/bin/kubectl" ] || [ "$(command -v limactl)" != "$TMP/bin/limactl" ]; then
   echo "BŁĄD: atrapy nie są pierwsze na PATH, przerywam, żeby nie dotknąć prawdziwego klastra" >&2; exit 1
 fi
@@ -222,6 +228,31 @@ run_case wezel-zamkniety STUB_NODE_MODE=locked
 check "krok węzła udany" step_rc "$P" 0 30-node/
 check "plik z zamkniętego katalogu czytelny" grep -qx tajne "$P/30-node/zamkniety/plik.txt"
 check "plik bez praw czytelny" grep -qx x "$P/30-node/bez-praw.txt"
+
+# Tetragon i logi centralne: zdarzenia z węzła poda, logi poda z odbiornika i stan łańcucha sum
+CENTRAL="$TMP/central"
+python3 - "$CENTRAL" <<'PY'
+import hashlib, json, os, sys
+base = sys.argv[1]
+os.makedirs(os.path.join(base, "wezel-1"))
+lines = [{"log": "linia ofiary", "kubernetes": {"namespace_name": "lab", "pod_name": "ofiara"}},
+         {"log": "inny pod", "kubernetes": {"namespace_name": "lab", "pod_name": "sasiad"}}]
+data = "".join(json.dumps(x) + "\n" for x in lines).encode()
+with open(os.path.join(base, "wezel-1", "containers.jsonl"), "wb") as f:
+    f.write(data)
+digest = hashlib.sha256(data).hexdigest()
+link = hashlib.sha256(("0" * 64 + digest).encode()).hexdigest()
+with open(os.path.join(base, "ledger.tsv"), "w") as f:
+    f.write("\t".join(["2026-01-02T10:00:00.000+00:00", "192.0.2.1", "wezel-1", "containers",
+                       str(len(data)), digest, link]) + "\n")
+PY
+run_case telemetria-tetragon-central STUB_TETRAGON=1 "CENTRAL_DIR=$CENTRAL"
+check "Tetragon z węzła poda" sh -c "gzip -dc '$P/50-telemetry/tetragon-wezel-1.jsonl.gz' | grep -q '\"namespace\":\"lab\"'"
+check_not "Tetragon z innego węzła nie jest zbierany" test -e "$P/50-telemetry/tetragon-wezel-0.jsonl.gz"
+check "logi centralne: linia ofiary" grep -q "linia ofiary" "$P/50-telemetry/central-containers.jsonl"
+check_not "logi centralne: bez innych podów" grep -q "inny pod" "$P/50-telemetry/central-containers.jsonl"
+check "logi centralne: łańcuch sum bez błędów" grep -q "błędów: 0" "$P/50-telemetry/central-verify.txt"
+check_not "bez CENTRAL_DIR w innych przypadkach nie ma plików central" test -e "$TMP/pod-istnieje/paczka/50-telemetry/central-verify.txt"
 
 # Pod istnieje, ale nie ma węzła (Pending): nie wolno po cichu pominąć węzłów
 run_case pod-bez-wezla STUB_NODELESS=1

@@ -5,7 +5,7 @@ Po co: logi kontenera giną razem z podem, a root na węźle (scenariusz 1) moż
 Tego, co już dotarło tutaj, z węzła usunąć się nie da: odbiornik tylko dopisuje.
 
   collector.py serve   --host IP --port 18080 --token-file PLIK --dir KATALOG
-  collector.py verify  --dir KATALOG             sprawdza łańcuch sum (czy nikt nie zmienił zapisanych danych)
+  collector.py verify  --dir KATALOG [--live]    sprawdza łańcuch sum (czy nikt nie zmienił zapisanych danych)
   collector.py extract --dir KATALOG --ns NS --pod POD   logi kontenerów danego poda (JSONL na stdout)
 
 Układ katalogu: <węzeł>/<strumień>.jsonl oraz ledger.tsv, w którym każda porcja ma długość, SHA-256
@@ -138,7 +138,10 @@ def verify(args):
         if handle:
             extra = len(handle.read())
             handle.close()
-            if extra:
+            if extra and getattr(args, "live", False):
+                # Odbiornik działa: porcja mogła trafić do pliku przed wpisem do rejestru
+                print("UWAGA: %s ma %d B spoza rejestru (zapis w toku?)" % (path, extra))
+            elif extra:
                 print("BŁĄD: %s ma %d B spoza rejestru" % (path, extra))
                 errors += 1
     print("porcji: %d, błędów: %d, ostatnie ogniwo: %s" % (len(rows), errors, last))
@@ -179,6 +182,9 @@ def main():
         if name == "extract":
             p.add_argument("--ns", required=True)
             p.add_argument("--pod", required=True)
+        if name == "verify":
+            p.add_argument("--live", action="store_true",
+                           help="odbiornik działa: niezarejestrowany koniec pliku to ostrzeżenie, nie błąd")
     args = parser.parse_args()
     sys.exit(commands[args.command](args))
 

@@ -8,7 +8,7 @@
 #   30 węzeł: crictl inspect, procesy i połączenia kontenera, zapisywalna warstwa FS, logi z dysku, journal k3s,
 #      ostatnio zmienione pliki hosta (skutki ucieczki z kontenera)
 #   40 kontekst klastra: eventy (TTL!), service account, RBAC, NetworkPolicy
-#   50 telemetria: audit log API servera, zdarzenia Falco z węzła poda
+#   50 telemetria: audit log API servera, zdarzenia Falco i Tetragona z węzła poda, logi centralne poda
 # Gdy poda już nie ma albo nie ma on węzła (Pending), nie wiadomo, gdzie działał: kroki 30 i 50 obejmują
 # wtedy wszystkie węzły (katalogi 30-node-<węzeł>/).
 # Kod kroku węzła w collection.log jest różny od 0 także wtedy, gdy węzeł zwrócił uszkodzone archiwum;
@@ -156,6 +156,30 @@ if kubectl get ns falco >/dev/null 2>&1; then
       collect "50-telemetry/falco-$n.jsonl" kubectl logs -n falco "$FALCO_POD" -c falco
     fi
   done
+fi
+# Tetragon: czytamy jego własny plik eksportu na dysku węzła (/var/log/tetragon: bieżący i rotowane, 5 × 50 MB).
+# `kubectl logs -c export-stdout` daje tylko bieżący plik logu kontenera (kubelet rotuje go co 50 MiB), a po
+# wymianie poda Tetragona (np. helm upgrade) traci całą wcześniejszą historię; plik eksportu ją zachowuje.
+# Zostają zdarzenia procesów z namespace'u celu i wszystkie trafienia polityk (process_kprobe); całość z węzła
+# nie trafia do paczki. Pełna kopia: logi centralne (make central-log).
+# shellcheck disable=SC2016  # zmienne rozwija powłoka na węźle
+TETRAGON_FILTER='ns=$1
+set -- /var/log/tetragon/tetragon*.log*
+[ -e "$1" ] || { echo "brak pliku eksportu Tetragona na węźle (/var/log/tetragon)" >&2; exit 3; }
+for f in "$@"; do case $f in *.gz) zcat "$f" ;; *) cat "$f" ;; esac; done |
+  grep -E -e "\"process_kprobe\": ?[{]" -e "\"namespace\": ?\"$ns\"" | gzip -c'
+if kubectl get ns tetragon >/dev/null 2>&1; then
+  for n in $NODES; do
+    collect "50-telemetry/tetragon-$n.jsonl.gz" node_raw "$n" sh -c "$TETRAGON_FILTER" sh "$NS"
+  done
+fi
+# Logi centralne (detection/central-log): logi kontenerów poda, także już usuniętego, oraz stan łańcucha sum
+CENTRAL_DIR=${CENTRAL_DIR:-$REPO_ROOT/evidence/central}
+if [ -f "$CENTRAL_DIR/ledger.tsv" ]; then
+  collect 50-telemetry/central-containers.jsonl \
+    python3 "$REPO_ROOT/detection/central-log/collector.py" extract --dir "$CENTRAL_DIR" --ns "$NS" --pod "$POD"
+  collect 50-telemetry/central-verify.txt \
+    python3 "$REPO_ROOT/detection/central-log/collector.py" verify --live --dir "$CENTRAL_DIR"
 fi
 
 # --- Sumy kontrolne i paczka ---
