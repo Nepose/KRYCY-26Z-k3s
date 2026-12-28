@@ -1,0 +1,16 @@
+# polecenie: /Applications/Xcode.app/Contents/Developer/usr/bin/make --no-print-directory test NS= POD=
+# start:     2026-12-28T21:13:33Z (UTC)
+# host:      Darwin arm64, 27.2.1
+# commit:    30c5cfc + niezacommitowane zmiany
+
+tests/smoke.sh
+[1] Węzły
+  OK   2/2 węzłów Ready
+[2] Faza i audit log
+  OK   serwer w fazie B
+  OK   audit log rejestruje selfsubjectrulesreviews (znacznik krycy-smoke-1798492413)
+[3] Falco
+  OK   reguła 'KRYCY Odczyt tokenu ServiceAccount' wykryła pod krycy-smoke-1798492413
+Wszystkie testy OK
+
+# koniec:    2026-12-28T21:13:35Z (UTC), czas 2 s, kod wyjścia 0

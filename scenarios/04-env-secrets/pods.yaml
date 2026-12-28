@@ -1,0 +1,45 @@
+# Scenariusz 4: dwa warianty przekazania sekretu przez zmienną środowiskową, do porównania.
+# Oba pody tylko trzymają sekret w env (sleep infinity) — chodzi o to, gdzie wartość jest widoczna.
+---
+# Wariant 1 (ANTYWZORZEC): sekret wpisany WPROST w env[].value w specyfikacji poda.
+# Skutek forensyczny: wartość trafia do specyfikacji obiektu Pod, a w fazie B — do audit logu
+# (create pods = poziom RequestResponse). Audit log staje się wtedy miejscem wycieku sekretu.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: env-plain
+  labels:
+    app: env-plain
+    krycy-scenario: "04-env-secrets"
+spec:
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sleep", "infinity"]
+      env:
+        - name: API_TOKEN
+          value: "demo-api-token-KRYCY-7f3c-DEMO"
+  restartPolicy: Never
+---
+# Wariant 2 (lepszy): sekret przez env[].valueFrom.secretKeyRef.
+# W specyfikacji poda jest tylko ODNIESIENIE do Secreta, nie wartość — więc audit log create pods
+# zapisze secretKeyRef, a nie sekret. Wartość i tak jest w env procesu w czasie działania.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: env-secretref
+  labels:
+    app: env-secretref
+    krycy-scenario: "04-env-secrets"
+spec:
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sleep", "infinity"]
+      env:
+        - name: API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: api-credentials
+              key: API_TOKEN
+  restartPolicy: Never

@@ -1,0 +1,46 @@
+# Scenariusz 3: fałszywy serwer puli (stratum) WEWNĄTRZ klastra. Zamiast łączyć się z prawdziwą
+# pulą wydobywczą (względy etyczne i regulaminy dostawców), koparka łączy się tutaj. Daje to
+# domenę DNS do rozwiązania (stratum-pool.<ns>.svc) i otwarty port 3333, więc połączenie się udaje
+# i Falco widzi je jako nawiązane. Prosty listener: w pętli przyjmuje po jednym połączeniu.
+# stdin z FIFO: bez niego nc od razu dostaje EOF, zamyka swoją stronę i koparka się rozłącza.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stratum-pool
+  labels:
+    krycy-scenario: "03-cryptominer"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: stratum-pool
+  template:
+    metadata:
+      labels:
+        app: stratum-pool
+        krycy-scenario: "03-cryptominer"
+    spec:
+      containers:
+        - name: pool
+          image: busybox:1.37
+          command: ["sh", "-c"]
+          args:
+            - |
+              mkfifo /tmp/stdin
+              exec 3<>/tmp/stdin
+              while true; do nc -l -p 3333 <&3 >/dev/null 2>&1 || sleep 1; done
+          ports:
+            - containerPort: 3333
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: stratum-pool
+  labels:
+    krycy-scenario: "03-cryptominer"
+spec:
+  selector:
+    app: stratum-pool
+  ports:
+    - port: 3333
+      targetPort: 3333

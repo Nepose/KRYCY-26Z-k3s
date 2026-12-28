@@ -1,0 +1,37 @@
+# Scenariusz 1: konto przejęte przez atakującego, np. z pipeline'u CI. Może zarządzać podami
+# w swoim namespace i nic więcej, a mimo to wystarcza to do przejęcia węzła.
+# W audit logu widać je jako system:serviceaccount:<namespace>:ci-deployer.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ci-deployer
+  labels:
+    krycy-scenario: "01-privileged-escape"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ci-deployer
+  labels:
+    krycy-scenario: "01-privileged-escape"
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch", "create", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    verbs: ["get", "create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ci-deployer
+  labels:
+    krycy-scenario: "01-privileged-escape"
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ci-deployer
+subjects:
+  - kind: ServiceAccount
+    name: ci-deployer
