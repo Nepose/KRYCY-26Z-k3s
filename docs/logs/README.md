@@ -11,6 +11,8 @@ Zasady:
 - nie edytujemy logów ręcznie: jeśli przebieg był błędny, nagrywamy nowy, a stary usuwamy albo opisujemy,
 - przed commitem sprawdzamy, czy log nie zawiera sekretów (tokeny, wartości z `env`); `make up` nie wypisuje tokenu węzłów.
 
+Logi z 2026-12-28 podają commit `30c5cfc`; po przepisaniu historii (zmienione tylko opisy commitów) to `f2fc582`.
+
 ## Spis
 
 | Plik | Co pokazuje | Wymaganie |
