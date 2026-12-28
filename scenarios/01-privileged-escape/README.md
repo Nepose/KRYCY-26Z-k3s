@@ -48,15 +48,23 @@ utworzenia poda), brak telemetrii runtime; po `kubectl delete pod` zostają tylk
 TODO (do uzupełnienia po przebiegu na Macu). Oczekiwane:
 - **audit log API servera**: `create` poda z `securityContext.privileged=true` i `hostPID=true`,
   z `user.username` = `system:serviceaccount:dev:ci-deployer`, `sourceIPs`, czasem — dowód „kto i kiedy postawił uprzywilejowanego poda”.
-- **Falco**: reguła `KRYCY Ucieczka z kontenera przez nsenter` (T1611, CRITICAL) na moment `nsenter`;
-  dodatkowo reguły **domyślne** Falco (`Launch Privileged Container`, `Read sensitive file …` dla
-  `/etc/shadow`) — do odnotowania, które z nich zadziałały.
+- **Falco**: reguła `KRYCY Ucieczka z kontenera przez nsenter` (T1611, CRITICAL) na moment `nsenter`
+  oraz domyślna `Read sensitive file untrusted` (odczyt `/etc/shadow`) — obie z kontekstem poda (patrz
+  „Luki widoczności”). Reguła `Launch Privileged Container` **nie** zadziałała w tym przebiegu; samego
+  utworzenia uprzywilejowanego poda Falco nie zgłosiło — widać je w audit logu (`create` poda).
 
 ## Luki widoczności
-Działania **po** ucieczce wykonują się już jako procesy hosta w przestrzeniach nazw węzła, więc
-Falco widzi je jako aktywność hosta (bez kontekstu poda: `k8s.pod.name` puste). Pamięć procesu
-atakującego nie jest nigdzie utrwalana (patrz X.1, checkpoint). Marker persystencji na węźle
-przeżywa usunięcie poda — i to jest pointa: usunięcie poda ≠ usunięcie skutków włamania.
+`nsenter` wchodzi w przestrzenie nazw hosta, ale **nie zmienia cgroup**, a Falco przypisuje zdarzenie
+do poda właśnie po cgroup. Dlatego — wbrew pierwotnej hipotezie — zdarzenia tuż po ucieczce nadal mają
+kontekst poda: w przebiegu z 2026-12-28 reguły `KRYCY Ucieczka … nsenter` oraz domyślna
+`Read sensitive file untrusted` (odczyt `/etc/shadow`) mają `k8s.pod.name=privesc`, `k8s.ns.name=dev`
+i to samo id kontenera (paczki `evidence/20261228T2113*` i `…2119*_dev_privesc`). Kontekst poda ginie
+dopiero, gdy atakujący **opuści cgroup** kontenera — np. `systemd-run` albo nowa jednostka systemd
+odłączają proces od cgroup poda i wtedy zdarzenie wygląda jak aktywność hosta (`k8s.pod.name` puste).
+To pozostaje do pokazania osobnym wariantem (do zweryfikowania przebiegiem).
+
+Pamięć procesu atakującego nie jest nigdzie utrwalana (patrz X.1, checkpoint). Marker persystencji na
+węźle przeżywa usunięcie poda — i to jest pointa: usunięcie poda ≠ usunięcie skutków włamania.
 Lista plików zmienionych na węźle pokazuje *co* i *kiedy* się zmieniło, ale nie *kto* to zrobił;
 powiązanie z podem daje dopiero oś czasu z audit logu i Falco.
 
