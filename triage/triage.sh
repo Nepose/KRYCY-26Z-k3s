@@ -110,6 +110,14 @@ collect 40-cluster/networkpolicies.yaml kubectl get networkpolicies -n "$NS" -o 
 # shellcheck disable=SC2016
 collect 50-telemetry/audit.log.gz node_raw "$SERVER" sh -c \
   'f=/var/lib/rancher/k3s/server/logs/audit.log; if [ -f "$f" ]; then gzip -c "$f"; else echo "brak audit logu (faza A?)" >&2; exit 3; fi'
+# API server rotuje log do plików audit-<czas>.log w tym samym katalogu; bez nich giną starsze zdarzenia.
+# Zbieramy je PO bieżącym pliku: rotacja w trakcie triage da najwyżej duplikaty, a nie lukę.
+collect 50-telemetry/audit-files.txt node_out "$SERVER" sh -c \
+  'ls -l --time-style=full-iso /var/lib/rancher/k3s/server/logs/audit*.log*'
+if grep -q '/audit-' "$OUT/50-telemetry/audit-files.txt"; then
+  collect 50-telemetry/audit-rotated.tar.gz node_raw "$SERVER" sh -c \
+    'cd /var/lib/rancher/k3s/server/logs && tar -czf - audit-*.log*'
+fi
 if [ -n "$NODE" ] && kubectl get ns falco >/dev/null 2>&1; then
   FALCO_POD=$(kubectl get pods -n falco -l app.kubernetes.io/name=falco \
     --field-selector "spec.nodeName=$NODE" -o name 2>/dev/null | head -1)
