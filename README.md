@@ -15,13 +15,13 @@ Różnica między fazami daje macierz dowodów (K.3), a z niej wynikają rekomen
 |---|---|---|---|
 | K.1 | Odtwarzalny klaster k3s | [infra/](infra/), `make up` | ✅ od zera w ok. 3 min ([log](docs/logs/)) |
 | K.2 | 4 scenariusze ataku | [scenarios/](scenarios/) | ◐ 4/4 wykonane w obu fazach (przebieg pilotażowy 2026-12-28); opis obserwacji po pomiarze końcowym |
-| K.3 | Dowody / luki / metoda dla każdego scenariusza | [docs/evidence-matrix.md](docs/evidence-matrix.md) | ◐ zebrane dane pilotażowe; macierz wypełni pomiar końcowy (`make experiment`) |
-| K.4 | Falco + audit log API servera | [detection/falco/](detection/falco/), [infra/config/phase-b/](infra/config/phase-b/) | ✅ działa, `make test` OK, [przykładowe zdarzenia](docs/logs/) |
+| K.3 | Dowody / luki / metoda dla każdego scenariusza | [docs/evidence-matrix.md](docs/evidence-matrix.md) | ◐ dane pilotażowe; macierz wypełni pomiar końcowy ([protokół](docs/experiment-protocol.md), `tools/final-experiment.sh`) |
+| K.4 | Falco + audit log API servera | [detection/falco/](detection/falco/), [infra/config/phase-b/](infra/config/phase-b/) | ✅ działa, `make test` OK, [przykładowe zdarzenia](docs/logs/); logi poza węzłami: [detection/central-log/](detection/central-log/) |
 | K.5 | Rekomendowana konfiguracja | [docs/forensic-readiness.md](docs/forensic-readiness.md) | ☐ szkic |
 | K.6 | Procedura IR | [docs/ir-procedure.md](docs/ir-procedure.md) | ☐ szkielet |
 | K.7 | Reguły Falco ↔ ATT&CK *(nice)* | [detection/falco/rules/](detection/falco/rules/), [docs/attack-mapping.md](docs/attack-mapping.md) | ◐ 4 reguły (T1528, T1611, T1496, T1552.007), wszystkie zadziałały w scenariuszach; mapowanie do sprawdzenia |
-| K.8 | Falco vs Tetragon *(nice)* | [detection/tetragon/](detection/tetragon/), [docs/falco-vs-tetragon.md](docs/falco-vs-tetragon.md) | ☐ |
-| X.3 | Rozszerzenie: skrypt triage IR | [triage/](triage/), `make triage` | ✅ wersja bazowa, przetestowana ([log](docs/logs/)) |
+| K.8 | Falco vs Tetragon *(nice)* | [detection/tetragon/](detection/tetragon/), [docs/falco-vs-tetragon.md](docs/falco-vs-tetragon.md) | ◐ Tetragon zainstalowany, 4 polityki aktywne na obu węzłach; porównanie po pomiarze końcowym |
+| X.3 | Rozszerzenie: skrypt triage IR | [triage/](triage/), `make triage` | ✅ triage + oś czasu incydentu (`triage/timeline.py`), testy bez klastra (`make test-unit`) |
 | AI | Sekcja AI w raporcie | [docs/ai-log.md](docs/ai-log.md) | ◐ wpisany 1 z min. 2 przypadków; brak wpisów za scenariusz 1, port libvirt i prace z 2026-12-28 |
 
 ## Architektura labu
@@ -47,6 +47,7 @@ Lab działa na dwóch podłożach; wybór ustawia zmienna `TRANSPORT` (domyślni
 **macOS (`TRANSPORT=lima`)**
 - macOS 13+ (Apple Silicon lub Intel), około 10 GB wolnego RAM, 60 GB miejsca na dysku
 - `brew install lima kubectl helm` (Lima ≥ 2.0)
+- `python3` (odbiornik logów i oś czasu; na macOS z Xcode Command Line Tools)
 - opcjonalnie `brew install shellcheck` (dla `make lint`)
 
 **Linux (`TRANSPORT=libvirt`)** — patrz [Na Linuksie (libvirt/KVM)](#na-linuksie-libvirtkvm)
@@ -69,10 +70,14 @@ make status
 
 make phase-b     # faza B: audit log, eventy 24 h, retencja logów
 make falco       # telemetria runtime
+make central-log # logi kontenerów, audit log i journal poza węzłami (odbiornik na tej stacji)
+make tetragon    # drugie narzędzie telemetrii, do porównania z Falco (K.8)
 make test        # test end-to-end: węzły, audit log, wykrycie przez Falco
 
 make experiment                    # 4 scenariusze w bieżącej fazie: atak, triage, usunięcie, triage -> evidence/
 make triage NS=default POD=<pod>   # zabezpieczenie dowodów -> evidence/
+triage/timeline.py evidence/<paczka> --format svg -o oś.svg   # oś czasu incydentu z paczki
+make test-unit                     # testy triage i osi czasu, bez klastra
 make phase-a     # powrót do domyślnej konfiguracji
 make down        # usunięcie VM-ek (dowody na węzłach przepadną)
 ```
@@ -98,7 +103,8 @@ Nagrane przebiegi: [docs/logs/](docs/logs/).
 | Audit log API servera | wyłączony | JSON, [polityka](infra/config/phase-b/audit-policy.yaml), rotacja 30 dni |
 | Czas życia eventów | 1 h | 24 h |
 | Logi kontenerów na węźle | 5 × 10 MiB | 10 × 50 MiB |
-| Telemetria runtime | brak | Falco (`make falco`) |
+| Telemetria runtime | brak | Falco (`make falco`); Tetragon do porównania (`make tetragon`) |
+| Logi poza węzłami | brak | Fluent Bit → odbiornik na stacji analityka (`make central-log`) |
 
 Przełączanie (`make phase-a`/`phase-b`) dodaje albo usuwa drop-in
 `/etc/rancher/k3s/config.yaml.d/50-forensic-readiness.yaml` i restartuje k3s. Działające pody zostają.
@@ -185,11 +191,12 @@ Nazwy węzłów w k3s są równe nazwom VM-ek lub aliasom SSH, bo z nich korzyst
 ```
 infra/          K.1: stawianie klastra (lib.sh, up/down/phase.sh), skrypty węzła, konfiguracja fazy B
                 lima/ (VM-ki na macOS), libvirt/ (VM-ki KVM na Linuksie)
-detection/      K.4/K.7/K.8: Falco (values, reguły projektu), Tetragon
+detection/      K.4/K.7/K.8: Falco (values, reguły projektu), Tetragon (polityki), central-log (Fluent Bit + odbiornik)
 scenarios/      K.2: po jednym katalogu na scenariusz (opis, manifesty, run.sh)
-triage/         X.3: triage.sh (stacja analityka) + node-collect.sh (węzeł)
-tests/          smoke.sh: test end-to-end labu
-tools/          record.sh: nagrywanie przebiegów do docs/logs/, experiment.sh: przebieg pomiarowy scenariuszy
+triage/         X.3: triage.sh (stacja analityka) + node-collect.sh (węzeł), timeline.py (oś czasu incydentu)
+tests/          smoke.sh: test end-to-end labu; unit/: testy triage i osi czasu bez klastra
+tools/          record.sh: nagrywanie przebiegów do docs/logs/, experiment.sh: przebieg pomiarowy scenariuszy,
+                final-experiment.sh: pomiar końcowy od zera (docs/experiment-protocol.md)
 docs/           raport: macierz dowodów, rekomendacje, procedura IR, mapowanie ATT&CK, decyzje, dziennik AI
 docs/logs/      nagrane przebiegi (make rec) i przykładowe zdarzenia: dowody do raportu
 evidence/       wyniki triage (poza gitem)
