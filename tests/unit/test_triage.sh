@@ -7,7 +7,8 @@ set -euo pipefail
 
 TRIAGE_ROOT=${TRIAGE_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
+# chmod przed rm: przypadek "wezel-zamkniety" może zostawić katalogi bez praw (gdy triage ich nie naprawi)
+trap 'chmod -R u+rwX "$TMP" 2>/dev/null; rm -rf "$TMP"' EXIT
 CHECKS=0; FAILED=0
 
 ok()  { CHECKS=$((CHECKS + 1)); printf '  OK   %s\n' "$*"; }
@@ -29,7 +30,8 @@ sha_check() { if command -v sha256sum >/dev/null; then sha256sum -c "$1"; else s
 mkdir -p "$TMP/bin"
 cat > "$TMP/bin/kubectl" <<'STUB'
 #!/usr/bin/env bash
-# Atrapa kubectl. Sterowanie: STUB_POD=1|0, STUB_FALCO=1|0, STUB_FAIL=fragment polecenia, które ma się nie udać.
+# Atrapa kubectl. Sterowanie: STUB_POD=1|0, STUB_FALCO=1|0, STUB_FAIL=fragment polecenia, które ma się nie udać,
+# STUB_NODELESS=1: pod istnieje, ale nie ma węzła ani kontenerów (Pending).
 set -euo pipefail
 echo "kubectl $*" >> "$STUB_CALLS"
 if [ -n "${STUB_FAIL:-}" ]; then
@@ -45,10 +47,10 @@ case "$*" in
   "get pod -n lab ofiara"*)
     [ "$STUB_POD" = 1 ] || { echo 'pods "ofiara" not found' >&2; exit 1; }
     case "$*" in
-      *nodeName*) printf 'wezel-1' ;;
+      *nodeName*) [ "${STUB_NODELESS:-0}" = 1 ] || printf 'wezel-1' ;;
       *metadata.uid*) printf '11111111-2222-3333-4444-555555555555' ;;
       *serviceAccountName*) printf 'default' ;;
-      *containerStatuses*) printf 'containerd://aaaabbbbccccdddd ' ;;
+      *containerStatuses*) [ "${STUB_NODELESS:-0}" = 1 ] || printf 'containerd://aaaabbbbccccdddd ' ;;
       *initContainers*) printf 'tool ' ;;
       *"-o yaml"*) echo "kind: Pod" ;;
     esac ;;
@@ -63,7 +65,8 @@ STUB
 cat > "$TMP/bin/limactl" <<'STUB'
 #!/usr/bin/env bash
 # Atrapa limactl shell --workdir / WĘZEŁ sudo POLECENIE...
-# Sterowanie: STUB_AUDIT=1|0, STUB_ROTATED=1|0, STUB_NODE_FAIL=węzeł, na którym zbieranie ma się nie udać.
+# Sterowanie: STUB_AUDIT=1|0, STUB_ROTATED=1|0, STUB_NODE_FAIL=węzeł, na którym zbieranie ma się nie udać,
+# STUB_NODE_MODE=corrupt (zamiast tar śmieci, kod 0) | locked (w archiwum plik i katalog z prawami 000).
 set -euo pipefail
 echo "limactl $*" | tr '\n' ' ' >> "$STUB_CALLS"; echo >> "$STUB_CALLS"
 if [ "$1 $2 $3 $5" != "shell --workdir / sudo" ]; then echo "limactl $*" >> "$STUB_UNKNOWN"; exit 99; fi
@@ -76,7 +79,27 @@ case "$*" in
     grep -q 'crictl' || { echo "atrapa: na stdin nie przyszedł node-collect.sh" >&2; exit 98; }
     if [ "${STUB_NODE_FAIL:-}" = "$node" ]; then echo "atrapa: węzeł $node padł" >&2; exit 5; fi
     echo "$node" > "$W/hostname.txt"; echo "$*" > "$W/args.txt"
-    tar -C "$W" -cf - hostname.txt args.txt ;;
+    case "${STUB_NODE_MODE:-}" in
+      corrupt) printf 'to nie jest archiwum tar\n' ;;
+      locked)
+        # Prawa 000 ustawiamy w samym archiwum: zwykły użytkownik nie spakowałby nieczytelnych plików
+        python3 - "$W" <<'PY'
+import io, os, sys, tarfile
+w = sys.argv[1]
+out = tarfile.open(fileobj=sys.stdout.buffer, mode="w|")
+for name in ("hostname.txt", "args.txt"):
+    out.add(os.path.join(w, name), arcname=name)
+def member(name, data, mode, kind=tarfile.REGTYPE):
+    info = tarfile.TarInfo(name); info.mode = mode; info.type = kind; info.size = len(data)
+    out.addfile(info, io.BytesIO(data) if data else None)
+member("zamkniety", b"", 0o000, tarfile.DIRTYPE)
+member("zamkniety/plik.txt", b"tajne\n", 0o644)
+member("bez-praw.txt", b"x\n", 0o000)
+out.close()
+PY
+        ;;
+      *) tar -C "$W" -cf - hostname.txt args.txt ;;
+    esac ;;
   "sh -c "*"gzip -c"*)
     [ "$STUB_AUDIT" = 1 ] || { echo "brak audit logu (faza A?)" >&2; exit 3; }
     echo '{"auditID":"biezacy"}' | gzip -c ;;
@@ -186,6 +209,28 @@ check "metadane domknięte" grep -q "^koniec (UTC):" "$P/00-metadata.txt"
 run_case wezel-z-bledem STUB_POD=0 STUB_NODE_FAIL=wezel-0
 check "błąd węzła w collection.log" step_rc "$P" 5 30-node-wezel-0/
 check "drugi węzeł zebrany" grep -qx wezel-1 "$P/30-node-wezel-1/hostname.txt"
+
+# Węzeł zwrócił kod 0, ale zamiast archiwum śmieci: to nie może wyglądać na sukces
+run_case wezel-uszkodzony STUB_NODE_MODE=corrupt
+check_not "uszkodzone archiwum nie jest rc=0" step_rc "$P" 0 30-node/
+check "wpis 30-node/ w collection.log" grep -qF "$(printf '\t30-node/\t')" "$P/collection.log"
+check "surowe archiwum zachowane jako dowód" grep -q "to nie jest archiwum tar" "$P/30-node.tar"
+check "ostrzeżenie na ekranie" grep -q "uszkodzone" "$TMP/wezel-uszkodzony/stderr"
+
+# Pliki bez praw odczytu w archiwum z węzła nie mogą zatrzymać pakowania ani sum
+run_case wezel-zamkniety STUB_NODE_MODE=locked
+check "krok węzła udany" step_rc "$P" 0 30-node/
+check "plik z zamkniętego katalogu czytelny" grep -qx tajne "$P/30-node/zamkniety/plik.txt"
+check "plik bez praw czytelny" grep -qx x "$P/30-node/bez-praw.txt"
+
+# Pod istnieje, ale nie ma węzła (Pending): nie wolno po cichu pominąć węzłów
+run_case pod-bez-wezla STUB_NODELESS=1
+check "metadane: POD BEZ WĘZŁA" grep -q "POD BEZ WĘZŁA" "$P/00-metadata.txt"
+for n in wezel-0 wezel-1; do
+  check "dowody w 30-node-$n/" grep -qx "$n" "$P/30-node-$n/hostname.txt"
+  check "Falco z $n" test -s "$P/50-telemetry/falco-$n.jsonl"
+done
+check "ostrzeżenie na ekranie" grep -q "nie ma przypisanego węzła" "$TMP/pod-bez-wezla/stderr"
 
 run_case bez-wezla -- --no-node
 check_not "--no-node: nie ma dowodów z węzła" ls -d "$P"/30-node*

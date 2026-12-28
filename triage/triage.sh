@@ -9,8 +9,10 @@
 #      ostatnio zmienione pliki hosta (skutki ucieczki z kontenera)
 #   40 kontekst klastra: eventy (TTL!), service account, RBAC, NetworkPolicy
 #   50 telemetria: audit log API servera, zdarzenia Falco z węzła poda
-# Gdy poda już nie ma, nie wiadomo, na którym węźle działał: kroki 30 i 50 obejmują wtedy wszystkie węzły
-# (katalogi 30-node-<węzeł>/).
+# Gdy poda już nie ma albo nie ma on węzła (Pending), nie wiadomo, gdzie działał: kroki 30 i 50 obejmują
+# wtedy wszystkie węzły (katalogi 30-node-<węzeł>/).
+# Kod kroku węzła w collection.log jest różny od 0 także wtedy, gdy węzeł zwrócił uszkodzone archiwum;
+# surowe archiwum zostaje wtedy w paczce jako 30-node*.tar.
 # Skrypt tylko czyta (żadnych exec do kontenera); każdy krok jest logowany w collection.log.
 # shellcheck source=infra/lib.sh
 source "$(dirname "$0")/../infra/lib.sh"
@@ -69,6 +71,15 @@ if [ "$POD_EXISTS" -eq 0 ]; then
 fi
 
 NODE=$(jp '{.spec.nodeName}')
+# PER_NODE=1: nie wiadomo, na którym węźle działał pod, więc kroki 30 i 50 obejmują wszystkie węzły
+PER_NODE=0
+if [ "$POD_EXISTS" -eq 0 ]; then
+  PER_NODE=1
+elif [ -z "$NODE" ]; then
+  PER_NODE=1
+  warn "Pod $NS/$POD istnieje, ale nie ma przypisanego węzła (Pending?); zbieram ze wszystkich węzłów."
+  echo "POD BEZ WĘZŁA W CHWILI TRIAGE" >> "$OUT/00-metadata.txt"
+fi
 POD_UID=$(jp '{.metadata.uid}')
 SA=$(jp '{.spec.serviceAccountName}')
 CONTAINERS=$(jp '{range .spec.initContainers[*]}{.name}{" "}{end}{range .spec.containers[*]}{.name}{" "}{end}')
@@ -88,23 +99,32 @@ fi
 
 # --- 30: węzeł ---
 NODES=$NODE
-[ "$POD_EXISTS" -eq 1 ] || NODES=$(all_nodes)
+[ "$PER_NODE" -eq 0 ] || NODES=$(all_nodes)
 for n in $NODES; do
   [ "$NODE_LEVEL" -eq 1 ] || break
   dir=30-node
-  [ "$POD_EXISTS" -eq 1 ] || dir=30-node-$n
+  [ "$PER_NODE" -eq 0 ] || dir=30-node-$n
   log "Zbieram dowody z węzła $n"
-  rc=0
+  rc=0; xrc=0; note=""
   # shellcheck disable=SC2086  # CIDS to lista rozdzielona spacjami
   node_exec "$n" bash -s -- "$NS" "$POD" "${POD_UID:--}" $CIDS \
     < "$REPO_ROOT/triage/node-collect.sh" > "$OUT/$dir.tar" 2>> "$LOG.stderr" || rc=$?
-  if [ "$rc" -eq 0 ]; then
+  [ "$rc" -eq 0 ] || note="węzeł zwrócił kod $rc"
+  # Rozpakowujemy także po błędzie węzła: część dowodów mogła dotrzeć
+  if [ -s "$OUT/$dir.tar" ]; then
     mkdir -p "$OUT/$dir"
-    tar -xf "$OUT/$dir.tar" -C "$OUT/$dir" && rm -f "$OUT/$dir.tar"
-  else
-    warn "zbieranie z węzła $n nie powiodło się (szczegóły: collection.log.stderr)"
+    tar -xf "$OUT/$dir.tar" -C "$OUT/$dir" 2>> "$LOG.stderr" || xrc=$?
+    if [ "$xrc" -ne 0 ]; then
+      [ "$rc" -ne 0 ] || rc=$xrc
+      note="${note:+$note; }archiwum uszkodzone (tar: kod $xrc), surowe zachowane jako $dir.tar"
+      rmdir "$OUT/$dir" 2>/dev/null || true
+    fi
   fi
-  printf '%s\trc=%s\t%s/\twęzeł %s\n' "$(date -u +%FT%TZ)" "$rc" "$dir" "$n" >> "$LOG"
+  # Surowe archiwum usuwamy tylko po pełnym sukcesie; inaczej to dowód tego, co przyszło z węzła
+  if [ "$rc" -eq 0 ]; then rm -f "$OUT/$dir.tar"
+  else warn "zbieranie z węzła $n: ${note} (szczegóły: collection.log.stderr)"
+  fi
+  printf '%s\trc=%s\t%s/\twęzeł %s%s\n' "$(date -u +%FT%TZ)" "$rc" "$dir" "$n" "${note:+: $note}" >> "$LOG"
 done
 
 # --- 40: kontekst klastra ---
@@ -141,6 +161,10 @@ fi
 # --- Sumy kontrolne i paczka ---
 { echo "koniec (UTC):  $(date -u +%Y%m%dT%H%M%SZ)"; } >> "$OUT/00-metadata.txt"
 sha256() { if command -v sha256sum >/dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
+# Pliki z archiwum węzła mają prawa nadane przez node-collect.sh, a nie przez atakującego (oryginalne prawa
+# plików kontenera są w zagnieżdżonych *-upperdir.tar, których nie rozpakowujemy). Plik z prawami 000
+# zatrzymałby liczenie sum i pakowanie, więc właściciel dostaje prawo odczytu do wszystkiego.
+chmod -R u+rwX "$OUT"
 (cd "$OUT" && find . -type f | LC_ALL=C sort | while IFS= read -r f; do sha256 "$f"; done > "$OUT.sums.tmp")
 mv "$OUT.sums.tmp" "$OUT/SHA256SUMS"
 tar -C "$(dirname "$OUT")" -czf "$OUT.tar.gz" "$(basename "$OUT")"
