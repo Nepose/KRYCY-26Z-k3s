@@ -1,0 +1,15 @@
+# polecenie: /Applications/Xcode.app/Contents/Developer/usr/bin/make --no-print-directory central-log NS= POD=
+# start:     2026-12-29T00:12:16Z (UTC)
+# host:      Darwin arm64, 27.2.1
+# commit:    14e5728 + niezacommitowane zmiany
+
+detection/central-log/install.sh
+[01:12:17] odbiornik działa na 192.168.64.1:18080
+[01:12:18] Fluent Bit: chart 0.59.1
+daemon set "fluent-bit" successfully rolled out
+NAME               READY   STATUS    RESTARTS   AGE   IP           NODE          NOMINATED NODE   READINESS GATES
+fluent-bit-r5tvq   1/1     Running   0          13s   10.42.0.10   k3s-server    <none>           <none>
+fluent-bit-wl28g   1/1     Running   0          13s   10.42.1.11   k3s-agent-1   <none>           <none>
+[01:12:31] Logi: evidence/koncowy-20261228T225139Z/central/<węzeł>/{containers,audit,journal}.jsonl
+
+# koniec:    2026-12-29T00:12:31Z (UTC), czas 15 s, kod wyjścia 0
