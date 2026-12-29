@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Scenariusz 4: sekrety w zmiennych środowiskowych (ATT&CK T1552 Unsecured Credentials,
-# T1552.007 Container API). Uruchamiane na HOŚCIE (stacja analityka).
+# Scenariusz 4: sekrety w zmiennych środowiskowych (ATT&CK T1552 Unsecured Credentials:
+# T1552.007 Container API, T1552.001 Credentials In Files). Uruchamiane na HOŚCIE (stacja analityka).
 #
 # Przebieg:
 #   deploy  — (admin) namespace, konto atakującego, Secret (dla wariantu 2) i dwa pody:
@@ -45,7 +45,7 @@ read_secrets() {
     printf '%s: ' "$p"; as_attacker exec -n "$NS" "$p" -- env | grep '^API_TOKEN='
   done
   echo
-  echo "=== DROGA 3: /proc/1/environ z WNĘTRZA kontenera (T1552) — reguła Falco 'KRYCY Odczyt zmiennych…' ==="
+  echo "=== DROGA 3: /proc/1/environ z WNĘTRZA kontenera (T1552.001) — reguła Falco 'KRYCY Odczyt zmiennych…' ==="
   for p in env-plain env-secretref; do
     # potok działa w kontenerze: to cat (proces z listy w regule) otwiera /proc/1/environ
     printf '%s: ' "$p"

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Wymagania | K.2, K.3 |
-| ATT&CK for Containers | T1552 Unsecured Credentials (T1552.007 Container API) |
+| ATT&CK for Containers | T1552 Unsecured Credentials: T1552.007 Container API (spec poda przez API), T1552.001 Credentials In Files (`/proc/<pid>/environ`) |
 | Punkt startowy atakującego | prawo `get pods` w namespace albo dostęp do powłoki w kontenerze |
 | Status | ☑ wykonanie (skrypt) ☑ faza A ☑ faza B ☑ wpis w macierzy dowodów (pomiar końcowy) |
 

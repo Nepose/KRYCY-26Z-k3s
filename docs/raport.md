@@ -402,7 +402,7 @@ więc zbiera z wszystkich węzłów i zapisuje to w metadanych paczki.
 | `KRYCY Ucieczka z kontenera przez nsenter` | T1611 Escape to Host | 1 | zadziałała |
 | `KRYCY Odczyt tokenu ServiceAccount przez narzędzie powłoki` | T1528 Steal Application Access Token | 2 | zadziałała (także w `make test`) |
 | `KRYCY Połączenie na port stratum (kryptokoparka)` | T1496 Resource Hijacking | 3 | po poprawce (niżej) |
-| `KRYCY Odczyt zmiennych środowiskowych procesu` | T1552 Unsecured Credentials | 4 | zadziałała w obu podach |
+| `KRYCY Odczyt zmiennych środowiskowych procesu` | T1552.001 Unsecured Credentials: Credentials In Files | 4 | zadziałała w obu podach |
 
 **Poprawka reguły stratum.** Pierwsza wersja używała domyślnego makra Falco `outbound`, które pomija adresy prywatne
 (RFC 1918). Pula w labie ma ClusterIP, więc reguła milczała. Nowe makro obejmuje każde połączenie TCP/UDP
@@ -419,8 +419,10 @@ poza `0.0.0.0` i pętlą zwrotną; w `connect` pole `fd.sport` to port serwera:
 To jednocześnie wniosek dla obrony: koparka łącząca się z pulą w sieci wewnętrznej (albo przez proxy) omija reguły
 oparte na `outbound`.
 
-**Do sprawdzenia przed oddaniem:** czy reguła 4 powinna mieć tag T1552.007 (*Container API*), skoro odczyt
-`/proc/<pid>/environ` nie idzie przez API kontenerów; trafniejsze może być samo T1552 albo T1552.001.
+**Tag reguły 4: T1552.001, nie T1552.007** (sprawdzone w ATT&CK v20.2). T1552.007 *Container API* to zdobycie poświadczeń
+przez API Dockera lub Kubernetesa; reguła wykrywa otwarcie pliku `/proc/<pid>/environ` w kontenerze, czyli T1552.001
+*Credentials In Files* (wśród przykładów techniki jest odczyt `/proc/self/environ`). T1552.007 to w scenariuszu 4 odczyt
+wartości z `env[].value` przez `kubectl get pod`: widać go tylko w audit logu, reguły Falco na niego nie ma.
 Reguły domyślne Falco, które zadziałały w pilotażu, i brak alertu przy utworzeniu poda privileged:
 [attack-mapping.md](attack-mapping.md). W pomiarze końcowym wszystkie 4 reguły projektu zadziałały w fazie B
 (log Falco w paczce `20261229T013154Z_dev_privesc`), a z reguł domyślnych: `Read sensitive file untrusted` (sc. 1),
