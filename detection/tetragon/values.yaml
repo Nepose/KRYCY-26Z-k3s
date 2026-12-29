@@ -1,0 +1,49 @@
+# Wartości chartu cilium/tetragon (wersja: TETRAGON_CHART_VERSION w infra/versions.env).
+# Polityki TracingPolicy są w policies/, nakłada je install.sh.
+
+crds:
+  # CRD instaluje sam helm, więc operator (jego jedyne zadania to CRD i PodInfo) jest zbędny:
+  # mniej RAM-u na węzłach i brak wyścigu "polityka przed CRD".
+  # Skutek uboczny: `helm uninstall` usuwa CRD, a z nimi wszystkie polityki.
+  installMethod: helm
+
+tetragonOperator:
+  enabled: false
+
+tetragon:
+  # Przestrzenie nazw i uprawnienia procesu w zdarzeniach: po ucieczce (scenariusz 1)
+  # widać, że proces działa już w przestrzeniach nazw hosta.
+  enableProcessNs: true
+  enableProcessCred: true
+
+  # Cały łańcuch przodków w zdarzeniach, nie tylko bezpośredni rodzic (domyślnie wyłączone).
+  processAncestors:
+    enabled: "base,kprobe"
+
+  # FILTR EKSPORTU. Domyślna denylista chartu odrzuca namespace kube-system oraz namespace "", czyli
+  # WSZYSTKIE zdarzenia procesów hosta, także trafienia polityk. Do analizy incydentu to luka.
+  # Pusta lista też się nie sprawdziła (pilotaż 2026-12-28): 96% wolumenu (73 z 76 MB na agencie w kilka minut)
+  # to start i koniec procesów hosta: runc, containerd-shim i sam triage (node-collect.sh uruchamia ~1000
+  # krótkich procesów). Kubelet rotował log co 90 s, więc zdarzenia scenariuszy wypadały z `kubectl logs`.
+  # Teraz odrzucamy tylko:
+  #   - sondy kubeletu (health_check),
+  #   - start i koniec procesów HOSTA (namespace "").
+  # Zostają: wszystkie trafienia polityk (także procesów hosta) oraz start i koniec procesów w podach.
+  # Procesy po ucieczce przez nsenter zostają w cgroup poda, więc nadal są eksportowane (pod=privesc).
+  # Ślepa plamka: proces, który opuści cgroup poda (np. systemd-run), staje się procesem hosta i jego
+  # uruchomienie nie trafi do eksportu. Falco ma tę samą lukę: jego reguły nie śledzą procesów hosta.
+  exportDenyList: |-
+    {"health_check":true}
+    {"event_set":["PROCESS_EXEC","PROCESS_EXIT"],"namespace":[""]}
+
+  # Więcej zdarzeń = szybsza rotacja. 5 kopii po 50 MB na węzeł zamiast domyślnych 5 po 10 MB.
+  exportFileMaxSizeMB: 50
+
+# Bez zmian, bo domyślne wartości chartu pasują do labu:
+#   export.mode=stdout            zdarzenia JSON w `kubectl logs -c export-stdout`
+#   tetragon.hostProcPath=/proc   węzły to pełne VM-ki, k3s działa wprost na hoście
+#   tetragon.cri.enabled=false    pod jest rozpoznawany po nazwie cgroup i przez API Kubernetesa.
+#       Gdyby zdarzenia nie miały pola `pod`: cri.enabled=true, cgidmap.enabled=true i
+#       cri.socketHostPath=/run/k3s/containerd/containerd.sock (w k3s inna ścieżka niż zwykle).
+#   rthooks.enabled=false         potrzebne tylko politykom z podSelector lub dla namespace, żeby
+#       działały od pierwszej instrukcji kontenera; polityki obserwacyjne z policies/ ich nie używają.

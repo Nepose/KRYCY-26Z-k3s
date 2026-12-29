@@ -10,6 +10,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: shellcheck
-        run: shellcheck -x infra/*.sh infra/node/*.sh infra/libvirt/*.sh detection/*/*.sh scenarios/*.sh scenarios/*/*.sh triage/*.sh tests/*.sh tools/*.sh
+        run: shellcheck -x infra/*.sh infra/node/*.sh infra/libvirt/*.sh detection/*/*.sh scenarios/*.sh scenarios/*/*.sh triage/*.sh tests/*.sh tests/unit/*.sh tools/*.sh
       - name: yamllint
-        run: pipx run yamllint -d relaxed infra/config detection/falco scenarios .github
+        run: pipx run yamllint -d relaxed infra/config detection scenarios .github
+      - name: python
+        run: python3 -m py_compile detection/central-log/collector.py triage/timeline.py
+      - name: unit
+        run: |
+          python3 tests/unit/test_timeline.py
+          tests/unit/test_triage.sh

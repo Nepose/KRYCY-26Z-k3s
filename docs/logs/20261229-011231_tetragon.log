@@ -1,0 +1,38 @@
+# polecenie: /Applications/Xcode.app/Contents/Developer/usr/bin/make --no-print-directory tetragon NS= POD=
+# start:     2026-12-29T00:12:31Z (UTC)
+# host:      Darwin arm64, 27.2.1
+# commit:    14e5728 + niezacommitowane zmiany
+
+detection/tetragon/install.sh
+[01:12:31] Tetragon: chart 1.8.0
+Release "tetragon" does not exist. Installing it now.
+NAME: tetragon
+LAST DEPLOYED: Tue Dec 29 01:12:32 2026
+NAMESPACE: tetragon
+STATUS: deployed
+REVISION: 1
+DESCRIPTION: Install complete
+TEST SUITE: None
+daemon set "tetragon" successfully rolled out
+customresourcedefinition.apiextensions.k8s.io/tracingpolicies.cilium.io condition met
+[01:13:13] Polityki obserwacyjne (policies/)
+tracingpolicy.cilium.io/krycy-01-namespace-change created
+tracingpolicy.cilium.io/krycy-02-sa-token-read created
+tracingpolicy.cilium.io/krycy-03-cryptominer created
+tracingpolicy.cilium.io/krycy-04-proc-environ-read created
+ID   NAME                         DOMAIN   STATE     FILTERID   NAMESPACE   SENSORS          KERNELMEMORY   MODE           NPOST   NENFORCE   NMONITOR
+5    krycy-04-proc-environ-read   k8s      enabled   0          (global)    generic_kprobe   362.29 kB      monitor_only   0       0          0
+2    krycy-01-namespace-change    k8s      enabled   0          (global)    generic_kprobe   362.29 kB      monitor_only   5       0          0
+3    krycy-02-sa-token-read       k8s      enabled   0          (global)    generic_kprobe   362.29 kB      monitor_only   0       0          0
+4    krycy-03-cryptominer         k8s      enabled   0          (global)    generic_kprobe   668.67 kB      monitor_only   0       0          0
+ID   NAME                         DOMAIN   STATE     FILTERID   NAMESPACE   SENSORS          KERNELMEMORY   MODE           NPOST   NENFORCE   NMONITOR
+2    krycy-01-namespace-change    k8s      enabled   0          (global)    generic_kprobe   362.29 kB      monitor_only   5       0          0
+3    krycy-02-sa-token-read       k8s      enabled   0          (global)    generic_kprobe   362.29 kB      monitor_only   0       0          0
+4    krycy-03-cryptominer         k8s      enabled   0          (global)    generic_kprobe   668.67 kB      monitor_only   0       0          0
+5    krycy-04-proc-environ-read   k8s      enabled   0          (global)    generic_kprobe   362.29 kB      monitor_only   0       0          0
+NAME             READY   STATUS    RESTARTS   AGE   IP              NODE          NOMINATED NODE   READINESS GATES
+tetragon-2pbfr   2/2     Running   0          46s   192.168.104.1   k3s-server    <none>           <none>
+tetragon-hcbqr   2/2     Running   0          46s   192.168.104.3   k3s-agent-1   <none>           <none>
+[01:13:18] Zdarzenia:  kubectl -n tetragon logs -l app.kubernetes.io/name=tetragon -c export-stdout -f
+
+# koniec:    2026-12-29T00:13:18Z (UTC), czas 47 s, kod wyjścia 0

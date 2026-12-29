@@ -5,7 +5,7 @@
 | Wymagania | K.2, K.3 |
 | ATT&CK for Containers | T1528 Steal Application Access Token, T1613 Container and Resource Discovery |
 | Punkt startowy atakującego | RCE w aplikacji działającej w podzie `webapp` jako `web-sa` z nadmiarowym RoleBindingiem (odczyt Secretów + tworzenie podów) |
-| Status | ☑ wykonanie (skrypt) ☐ faza A ☐ faza B ☐ wpis w macierzy dowodów |
+| Status | ☑ wykonanie (skrypt) ☑ faza A ☑ faza B ☑ wpis w macierzy dowodów (pomiar końcowy) |
 
 ## Wykonanie
 
@@ -39,23 +39,22 @@ Zasady wspólne i kolejność faz: [scenarios/README.md](../README.md).
 
 ## Obserwacje
 
+Źródło: pomiar końcowy `evidence/koncowy-20261228T225139Z/` (commit `14e5728`). Zestawienie wszystkich scenariuszy: [docs/evidence-matrix.md](../../docs/evidence-matrix.md).
+
 ### Faza A (domyślny k3s)
-TODO (do uzupełnienia po przebiegu na Macu). Hipoteza do sprawdzenia: działania przez API są
-praktycznie niewidoczne — audit log wyłączony, więc **nie ma śladu**, że token SA został użyty,
-czyje były zapytania ani że pobrano sekret. Bez Falco odczyt tokenu w kontenerze też nie zostawia
-śladu. Jedyne, co zostaje: logi kontenera (jeśli aplikacja cokolwiek loguje) i — do czasu usunięcia
-poda — jego stan na węźle. Czyli: kradzież tokenu i sekretu jest w fazie A niemal niewidoczna.
+- **Przed usunięciem** (`20261228T225308Z_apps_webapp`): spec poda, SA `web-sa` i nadmiarowy RoleBinding (pokazuje, *dlaczego*
+  token był groźny), kontener z `sleep`. Użycie tokenu i odczyt sekretu: **brak śladu**.
+- **Po usunięciu** (`20261228T225641Z_apps_webapp`): 6 eventów cyklu życia poda i linie journala. O ataku nic.
 
 ### Faza B (forensic readiness)
-TODO (do uzupełnienia po przebiegu na Macu). Oczekiwane:
-- **audit log API servera**: żądania z `user.username = system:serviceaccount:apps:web-sa`,
-  `sourceIPs` = adres poda, `userAgent` busyboxowego wgeta. Widać `create selfsubjectrulesreviews`
-  (poziom Request → zapisany jest namespace, o który pytał atakujący; por.
-  [przykładowe zdarzenie](../../docs/logs/sample-audit-selfsubjectrulesreview.json)),
-  `get/list pods` i `get secrets/db-credentials` (poziom Metadata — **wartość sekretu NIE trafia do
-  logu**, polityka audytu trzyma Secrety na poziomie Metadata, żeby log sam nie stał się wyciekiem).
-- **Falco**: reguła `KRYCY Odczyt tokenu ServiceAccount przez narzędzie powłoki` (T1528, WARNING)
-  na moment `cat …/serviceaccount/token`; por. [przykładowe zdarzenie](../../docs/logs/sample-falco-sa-token-read.json).
+- **Przed i po usunięciu** (`20261229T001347Z_apps_webapp`, `20261229T001720Z_apps_webapp`):
+  - **audit log**: `system:serviceaccount:apps:web-sa`, `userAgent` Wget, `user.extra["authentication.kubernetes.io/pod-name"]`
+    = `webapp`: `create selfsubjectrulesreviews` (Request), `list pods`, `get secrets db-credentials` (Metadata).
+    Wartość sekretu w audit logu: 0 wystąpień. `sourceIPs` to adres węzła `192.168.104.3`, nie poda;
+  - **Falco**: `KRYCY Odczyt tokenu ServiceAccount przez narzędzie powłoki` (`cat`) i 3 × `Contact K8S API Server From Container`;
+    `proc.cmdline` tych alertów zawiera **pełny token Bearer**;
+  - **Tetragon**: `fd_install` tokenu, 14 uruchomień procesów (`cat`, 3 × `wget` …); argumenty `wget` zawierają ten sam token.
+- `pods/exec` administratora o 00:13:21 to zastępstwo RCE (ślad labu, nie atakującego).
 
 ## Luki widoczności
 - Odczyt tokenu z zamontowanego wolumenu to zwykły odczyt pliku — bez Falco (faza A) nie zostawia
@@ -63,8 +62,9 @@ TODO (do uzupełnienia po przebiegu na Macu). Oczekiwane:
   nie *fakt* odczytu, tylko *narzędzie* (interaktywne `cat`/`curl` zamiast biblioteki klienta k8s).
 - Audit log pokazuje, że SA pobrał Secret, ale (poziom Metadata) **nie pokazuje jego wartości** —
   dobrze dla ochrony sekretu, ale analityk nie wie z samego logu, *co* wyciekło.
-- Token jest ważny do wygaśnięcia (projected token: ~1 h) i działa z dowolnego miejsca — audit log
-  łączy jego użycie tylko przez `sourceIPs`, które przy NAT/CNI bywa adresem poda, nie atakującego.
+- Token jest ważny do wygaśnięcia (projected token: ~1 h) i działa z dowolnego miejsca. W labie `sourceIPs`
+  żądań z poda to adres węzła (`192.168.104.3`), nie poda; poda wskazuje `user.extra` z nazwą poda, do którego
+  token wydano — ale ono mówi, *czyj* to token, a nie *skąd* go użyto.
 
 ## Metoda zebrania
 `make triage NS=apps POD=webapp` zbiera m.in. kontekst RBAC (ServiceAccount, RoleBindings,

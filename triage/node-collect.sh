@@ -64,5 +64,8 @@ done
 
 c journal-k3s.txt journalctl -u k3s -u k3s-agent --since "-24h" -o short-iso-precise --no-pager
 
+# Kod wyjścia skryptu to kod tar: bez tego błąd pakowania ginąłby za udanym rm
 tar -C "$T" -cf - . >&3
+rc=$?
 rm -rf "$T"
+exit "$rc"

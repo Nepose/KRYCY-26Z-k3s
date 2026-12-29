@@ -1,0 +1,34 @@
+# Scenariusz 4 (T1552.001 Unsecured Credentials: Credentials In Files): otwarcie /proc/<pid>/environ.
+# Odpowiednik reguły Falco "KRYCY Odczyt zmiennych środowiskowych procesu".
+#
+# Ścieżka jest liczona względem katalogu głównego procesu, więc `cat /proc/1/environ` w kontenerze
+# daje /proc/1/environ, a /proc/self/environ daje /proc/<pid>/environ. Gdy procfs hosta jest
+# zamontowany gdzie indziej (np. hostPath pod /host/proc), ścieżka brzmi /host/proc/1/environ
+# i prefiks "/proc/" by nie pasował. Dlatego dopasowujemy sam przyrostek.
+#
+# fd_install = udane otwarcie; odmowa dostępu do cudzego environ nie da zdarzenia.
+# FILTR: tylko pliki o nazwie `environ`. Procesów hosta NIE wykluczamy (Falco: warunek `container`),
+# więc widać też odczyt z węzła: triage, narzędzia monitorujące. Możliwy szum: Falco przy starcie
+# przegląda /proc wszystkich procesów.
+# Ta polityka nie obejmuje `kubectl exec … env` (czyta własne środowisko); pokaże to process_exec.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: krycy-04-proc-environ-read
+spec:
+  kprobes:
+    - call: fd_install
+      syscall: false
+      message: "KRYCY: otwarcie /proc/<pid>/environ (T1552.001)"
+      tags: ["krycy", "T1552.001"]
+      args:
+        - index: 0
+          type: int
+        - index: 1
+          type: file
+      selectors:
+        - matchArgs:
+            - index: 1
+              operator: Postfix
+              values:
+                - "/environ"

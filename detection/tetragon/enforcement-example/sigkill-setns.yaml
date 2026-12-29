@@ -1,0 +1,45 @@
+# PRZYKŁAD BLOKOWANIA (enforcement). install.sh go NIE nakłada; polityki z policies/ tylko obserwują.
+# Zabija (SIGKILL) proces w kontenerze, który woła setns(), i tylko w namespace krycy-enforcement-test.
+#
+#   kubectl apply -f detection/tetragon/enforcement-example/sigkill-setns.yaml
+#   kubectl delete -f detection/tetragon/enforcement-example/sigkill-setns.yaml   # sprzątanie
+#
+# Uwaga forensyczna: zabity proces nie zostawia pamięci do zbadania, a atakujący wie, że go wykryto.
+# Sigkill nie cofa bieżącego wywołania: pierwsze setns() (u nsenter: ipc) może się wykonać, ale do `mnt`
+# proces już nie dojdzie. Pełną blokadę dałoby dołożenie akcji Override (argError: -1).
+# Bez rthooks polityka dla namespace może nie objąć pierwszych chwil życia nowego poda.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: krycy-enforcement-test
+---
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicyNamespaced
+metadata:
+  name: krycy-enforcement-sigkill-setns
+  namespace: krycy-enforcement-test
+spec:
+  kprobes:
+    - call: sys_setns
+      syscall: true
+      message: "KRYCY ENFORCEMENT: SIGKILL za setns() z kontenera (T1611)"
+      tags: ["krycy", "enforcement", "T1611"]
+      args:
+        - index: 0
+          type: int
+        - index: 1
+          type: int
+      selectors:
+        # Bez tych dwóch warunków zginąłby też runc, czyli każde `kubectl exec` do poda:
+        #  - przed wejściem do kontenera runc jest jeszcze w `mnt` hosta,
+        #  - po wejściu dołącza już tylko do cgroup (33554432) i time (128).
+        - matchNamespaces:
+            - namespace: Mnt
+              operator: NotIn
+              values: ["host_ns"]
+          matchArgs:
+            - index: 1
+              operator: NotEqual
+              values: ["33554432", "128"]
+          matchActions:
+            - action: Sigkill

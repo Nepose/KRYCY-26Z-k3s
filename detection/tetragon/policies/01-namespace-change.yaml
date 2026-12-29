@@ -1,0 +1,31 @@
+# Scenariusz 1 (T1611 Escape to Host): proces w kontenerze zmienia przestrzeń nazw przez setns().
+# Odpowiednik reguły Falco "KRYCY Ucieczka z kontenera przez nsenter", ale patrzy na wywołanie
+# systemowe, a nie na nazwę programu: obejmie też własną binarkę atakującego.
+#
+# nsenter z busyboxa woła setns() osobno dla każdej przestrzeni, `mnt` na końcu, więc jedna
+# ucieczka ze scenariusza 1 to 5 zdarzeń (ipc, uts, net, pid, mnt).
+# To, co działo się PO ucieczce, pokazują zdarzenia process_exec, które nie wymagają polityki.
+#
+# FILTR: pomijamy procesy, które w chwili wywołania są w przestrzeni montowania hosta (kubelet, CNI,
+# runc przed wejściem do kontenera). Nie zobaczymy więc ucieczki procesu, który już jest w `mnt` hosta.
+# Możliwy szum: runc przy `kubectl exec` dołącza do cgroup (33554432) już PO wejściu do `mnt` kontenera.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: krycy-01-namespace-change
+spec:
+  kprobes:
+    - call: sys_setns        # Tetragon sam dobiera symbol architektury (__arm64_sys_setns)
+      syscall: true
+      message: "KRYCY: setns() z kontenera (T1611)"
+      tags: ["krycy", "T1611"]
+      args:
+        - index: 0           # deskryptor docelowej przestrzeni nazw
+          type: int
+        - index: 1           # rodzaj: mnt=131072 cgroup=33554432 uts=67108864 ipc=134217728 user=268435456 pid=536870912 net=1073741824
+          type: int
+      selectors:
+        - matchNamespaces:
+            - namespace: Mnt
+              operator: NotIn
+              values: ["host_ns"]

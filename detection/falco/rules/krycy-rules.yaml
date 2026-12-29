@@ -65,4 +65,4 @@
     Odczyt environ procesu (proc=%proc.cmdline plik=%fd.name kontener=%container.name
     pod=%k8s.pod.name ns=%k8s.ns.name obraz=%container.image.repository user=%user.name)
   priority: WARNING
-  tags: [krycy, container, k8s, mitre_credential_access, T1552]
+  tags: [krycy, container, k8s, mitre_credential_access, T1552.001]
