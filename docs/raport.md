@@ -6,7 +6,7 @@ Repozytorium: <https://github.com/Nepose/KRYCY-26Z-k3s>. Wersja raportu: szkic, 
 > **Stan szkicu.** Wyniki pochodzą wyłącznie z pomiaru końcowego `evidence/koncowy-20261228T225139Z/`
 > (commit `14e5728`, 2026-12-28 22:51 – 2026-12-29 01:32 UTC), z nazwą paczki dowodów przy każdej obserwacji.
 > Wyniki pilotażu (2026-12-28) są podpisane jako pilotaż: posłużyły do poprawek i nie zastępują pomiaru.
-> Miejsca oznaczone ⟦…⟧ czekają na zespół (nazwisko, weryfikacja własna, ścieżka libvirt) albo na dalsze prace (K.5, K.6).
+> Miejsca oznaczone ⟦…⟧ czekają na zespół (nazwisko, weryfikacja własna, ścieżka libvirt) albo na dalsze prace.
 
 ## Spis treści
 
@@ -49,6 +49,10 @@ pamięci procesu ani samej binarki po usunięciu poda. Faza B ma dwa skutki uboc
 do audit logu, a token Bearer z linii poleceń — do alertu Falco i zdarzenia Tetragona.
 
 Koszt w labie: audit log około 7 MB/h, Falco 59–60 MiB RAM na węzeł, Tetragon 100 MiB, Fluent Bit 12–15 MiB.
+
+Procedurę IR (K.6) sprawdziliśmy na żywym scenariuszu 3: od alertu Falco do usunięcia koparki w niecałe 7 minut (z celowymi
+przerwami i testami izolacji), z paczką dowodów zebraną w 3 s przed jakąkolwiek zmianą. Ćwiczenie pokazało, że NetworkPolicy deny-all nie przerywa istniejącego
+połączenia koparki z pulą, a odebranie RoleBindingu nie unieważnia tokenu atakującego; oba wnioski weszły do procedury.
 
 ## 2. Cel, pytanie badawcze i metoda
 
@@ -95,8 +99,8 @@ od zera (usunięcie i odtworzenie VM-ek), na zacommitowanym kodzie; commit zapis
 | K.2 | 4 scenariusze ataku | [5](#5-k2-scenariusze-ataku) | [scenarios/](../scenarios/) | ✅ obie fazy, pomiar końcowy |
 | K.3 | Dowody, luki, metoda zebrania | [7](#7-k3-dowody-luki-widoczności-i-metoda-zebrania) | [evidence-matrix.md](evidence-matrix.md) | ✅ z pomiaru końcowego |
 | K.4 | Falco/Tetragon + audit log | [6](#6-k4-źródła-dowodów-audit-log-i-telemetria-runtime) | [detection/](../detection/), [infra/config/phase-b/](../infra/config/phase-b/), [przykładowe zdarzenia](logs/) | ✅ |
-| K.5 | Rekomendowana konfiguracja | [11](#11-k5-rekomendowana-konfiguracja-forensic-readiness) | [forensic-readiness.md](forensic-readiness.md) | ◐ szkic w raporcie |
-| K.6 | Procedura IR | [12](#12-k6-procedura-ir) | [ir-procedure.md](ir-procedure.md) | ◐ szkic w raporcie |
+| K.5 | Rekomendowana konfiguracja | [11](#11-k5-rekomendowana-konfiguracja-forensic-readiness) | [forensic-readiness.md](forensic-readiness.md) | ✅ |
+| K.6 | Procedura IR | [12](#12-k6-procedura-ir) | [ir-procedure.md](ir-procedure.md) | ✅ sprawdzona na scenariuszu 3 |
 | K.7 | Reguły ↔ ATT&CK *(nice)* | [8](#8-k7-reguły-falco-i-attck-for-containers) | [krycy-rules.yaml](../detection/falco/rules/krycy-rules.yaml), [attack-mapping.md](attack-mapping.md) | ◐ |
 | K.8 | Falco vs Tetragon *(nice)* | [9](#9-k8-falco-a-tetragon) | [falco-vs-tetragon.md](falco-vs-tetragon.md) | ◐ |
 | X.3 | Skrypt triage IR | [10](#10-x3-skrypt-triage-ir) | [triage/](../triage/), [tests/unit/](../tests/unit/) | ✅ |
@@ -507,43 +511,74 @@ Trzy błędy triage z pilotażu zostały najpierw odtworzone testem (16 nieudany
 
 ## 11. K.5 Rekomendowana konfiguracja forensic readiness
 
-Szkic; pełny dokument: [forensic-readiness.md](forensic-readiness.md). Każda rekomendacja wskazuje dowód, który
-zachowuje, koszt i sposób weryfikacji. Odnośniki do pomiaru uzupełnimy z pomiaru końcowego.
+Pełny dokument: [forensic-readiness.md](forensic-readiness.md). Każda rekomendacja podaje, co włączyć, jaki dowód
+zachowuje, koszt zmierzony w labie i sposób weryfikacji. Koszty to pojedynczy pomiar w czasie pomiaru końcowego
+(scenariusze i triage), nie stan spoczynku.
 
-| # | Rekomendacja | Zachowuje | Koszt / ryzyko | Weryfikacja |
+| # | Rekomendacja | Zachowuje | Koszt / ryzyko (lab) | Weryfikacja |
 |---|---|---|---|---|
-| R1 | Włączyć audit log API servera z polityką warstwową (sekcja 6) | kto, co, kiedy, skąd — jedyne źródło dla operacji API | w labie ~7 MB/h, ~6300 zdarzeń/h; log zawiera specyfikacje podów | `make test`; zdarzenie `create pods` scenariusza 1 |
-| R2 | Sekrety tylko przez `secretKeyRef`/wolumeny; zakazać `env[].value` z sekretami (polityka admission) | to, że audit log nie staje się wyciekiem | brak | scenariusz 4: wariant 2 nie zostawia wartości |
-| R3 | Wysyłać logi kontenerów, audit log i journal poza węzeł, z kontrolą integralności | logi po usunięciu poda i po utracie węzła | 29 MB w 80 min (lab), Fluent Bit 12–15 MiB RAM na węzeł | `collector.py verify`; scenariusz 3 po usunięciu |
-| R4 | Telemetria runtime na węzłach z pełną wirtualizacją (eBPF, BTF); węzły w LXC jej nie uruchomią | procesy, pliki, połączenia w kontenerach | Falco 59–60 MiB, Tetragon 100 MiB RAM na węzeł | `make test`; reguły K.7 |
-| R5 | Do forensics ślad procesów (Tetragon lub Falco z szerszymi regułami) z filtrem eksportu i zapisem na dysk węzła | odtworzenie poleceń atakującego | wolumen bez filtra (pilotaż: ~76 MB w kilka minut) | scenariusz 1 po usunięciu poda |
-| R6 | Traktować audit log i telemetrię jak dane wrażliwe: dostęp, szyfrowanie, retencja | — | — | obecność tokenu Bearer i sekretu w telemetrii (pilotaż) |
-| R7 | `event-ttl` ≥ 24 h albo eksport eventów | eventy po wygaśnięciu domyślnego TTL | nie mierzone (rozmiar bazy k3s) | sc. 1: faza A 0 eventów po 65 min, faza B 5 |
-| R8 | Nie wyłączać w całości odczytów kont `system:nodes` w polityce audytu, tylko najgłośniejsze zasoby | nadużycie poświadczeń węzła | wolumen ⟦do zmierzenia⟧ | ⟦do zmierzenia⟧ |
-| R9 | Synchronizacja czasu na węzłach i stacji analityka | korelacja źródeł na osi czasu | brak | znaczniki czasu w paczce |
-| R10 | Least privilege RBAC dla SA; `automountServiceAccountToken: false` tam, gdzie zbędny | ogranicza skutki, nie dowody | brak | scenariusz 2 |
+| R1 | Audit log API servera z polityką warstwową (sekcja 6) | kto, co, kiedy, skąd, dlaczego się udało — jedyne źródło dla operacji API | ~6985 KiB/h, ~6311 zdarzeń/h; zapisuje specyfikacje podów | `make test`; `create pods` scenariusza 1 |
+| R2 | Sekrety tylko przez `secretKeyRef`/wolumeny; zakaz `env[].value` z sekretami (polityka admission) | to, że audit log nie staje się wyciekiem | brak | sc. 4: `env-plain` w 3 zdarzeniach audit, `env-secretref` w 0 |
+| R3 | Logi kontenerów, audit log i journal poza węzłem, z łańcuchem sum | logi po usunięciu poda i utracie węzła | 29 MB w 80 min; Fluent Bit 4–6m CPU, 12–15 MiB RAM na węzeł | `collector.py verify`; log koparki po usunięciu poda |
+| R4 | Falco na każdym węźle (eBPF, BTF; nie w LXC) | alert z podem, procesem i węzłem w chwili ataku | 8m CPU, 59–60 MiB RAM na węzeł; token Bearer w `proc.cmdline` | `make test`; reguły K.7 |
+| R5 | Tetragon z filtrem eksportu i zapisem na dysk węzła | polecenia atakującego po usunięciu poda | 2–4m CPU, 100 MiB RAM; 2,5 / 4,1 MB w 80 min (bez filtra ~76 MB w kilka minut) | sc. 1 po usunięciu poda |
+| R6 | Dowody jako dane wrażliwe: dostęp, szyfrowanie, retencja, sumy | poufność i integralność dowodów | organizacyjny | token, sekret i environ znalezione w dowodach |
+| R7 | `event-ttl` ≥ 24 h | eventy po upływie domyślnej 1 h | nie mierzony | sc. 1: po 65 min faza A 0 eventów, faza B 5 |
+| R8 | Nie wyłączać w całości odczytów kont `system:nodes` w audycie | nadużycie poświadczenia węzła | **nie mierzony** (opis pomiaru w dokumencie) | — |
+| R9 | Synchronizacja czasu (NTP) na węzłach i stacji analityka | korelacja źródeł na osi czasu | brak | `timedatectl`; czasy w paczce |
+| R10 | Triage i dostęp analityka przygotowane zawczasu | procesy, gniazda, warstwa FS, environ | paczka z żywego poda w 3 s | ćwiczenie IR |
+| R11 | Wzór izolacji (NetworkPolicy) i znajomość jej granic | ogranicza szkodę bez niszczenia dowodów | brak; nie przerywa istniejących połączeń | ćwiczenie IR |
+| R12 | Least privilege RBAC, PSA `baseline`, `automountServiceAccountToken: false` | ogranicza skutki, nie dowody | brak | scenariusze 1 i 2 |
 
-Rekomendacje R8 i część kosztów wymagają jeszcze pomiaru; nie podajemy wartości, których nie zmierzyliśmy.
+**Minimalny zestaw:** R1 + R3 + R7 dają tożsamość atakującego i przebieg operacji API we wszystkich czterech
+scenariuszach bez agentów eBPF; R4/R5 dodają to, co działo się w kontenerze; R2, R6 i R12 nic nie kosztują.
+Żadna rekomendacja nie zachowuje wyniku `exec`, pamięci procesu ani warstwy FS po usunięciu poda: to daje tylko triage
+przed usunięciem (R10), a zrzut pamięci (checkpoint, X.1) nie jest zrealizowany.
 
 ---
 
 ## 12. K.6 Procedura IR
 
-Szkic; pełny dokument krok po kroku: [ir-procedure.md](ir-procedure.md). Procedurę sprawdzimy na żywym scenariuszu
-⟦do wykonania po pomiarze końcowym⟧.
+Pełny dokument krok po kroku, z poleceniami: [ir-procedure.md](ir-procedure.md). Zasada nadrzędna: najpierw zabezpieczyć,
+potem zmieniać; każde usunięcie lub restart poda niszczy procesy, gniazda, warstwę FS i logi kontenera.
 
 | Krok | Cel | Polecenia | Czego nie robić |
 |---|---|---|---|
-| 0. Przygotowanie | dowody są zbierane, zanim coś się stanie | konfiguracja z sekcji 11; kubeconfig analityka; synchronizacja czasu | — |
-| 1. Identyfikacja | pod, węzeł, tożsamość | alert Falco / Tetragon; w audit logu `user.username` i `user.extra` (nazwa poda tokenu SA) | — |
-| 2. Zabezpieczenie | dowody w kolejności ulotności | `make triage NS=… POD=…`; sprawdzić sumy SHA-256 i `collection.log` | **nie** usuwać poda ani nie restartować węzła przed triage |
-| 3. Izolacja | zatrzymać szkodę bez niszczenia dowodów | NetworkPolicy deny-all dla etykiet poda; `kubectl cordon` węzła; odebranie RoleBindingu SA i rotacja tokenu | nie skalować Deploymentu do 0 przed krokiem 2 |
-| 4. Analiza | co się stało i od kiedy | `triage/timeline.py <paczka>`; korelacja audit logu z telemetrią po czasie i podzie | nie ufać narzędziom z obrazu kontenera |
-| 5. Usunięcie i odtworzenie | usunąć przyczynę | usunąć workload, naprawić RBAC/politykę admission; przy ucieczce na węzeł odbudować węzeł | nie „czyścić” węzła po ucieczce, tylko go odtworzyć |
+| 0. Przygotowanie | dowody zbierane, zanim coś się stanie | konfiguracja z sekcji 11; kubeconfig i dostęp do węzłów; NTP; notatki analityka | — |
+| 1. Identyfikacja | pod, węzeł, właściciel, tożsamość | alerty Falco (Warning+); `kubectl get pod -o wide`, `ownerReferences` | `exec` do kontenera |
+| 2. Zabezpieczenie | dowody w kolejności ulotności | `make triage NS=… POD=…`; `shasum -c`; kroki z kodem ≠ 0 w `collection.log` | usuwać poda, restartować węzła, skalować do 0 |
+| 3. Izolacja | zatrzymać szkodę bez niszczenia dowodów | NetworkPolicy deny-all; kopia i usunięcie RoleBindingu; `can-i`; `cordon` przy ucieczce na węzeł | `kubectl drain` przed krokiem 2 |
+| 4. Analiza | co, od kiedy, w jakim zakresie | `triage/timeline.py <paczka>`; zakres tożsamości w całym audit logu (`user.uid`) | analizować narzędziami z obrazu |
+| 5. Usunięcie i odtworzenie | usunąć przyczynę | usunąć workload i ServiceAccount; naprawić RBAC/PSA; rotacja sekretów; węzeł po ucieczce odbudować | „czyścić” węzeł po ucieczce |
 | 6. Wnioski | poprawić gotowość | luki z paczki → zmiany w sekcji 11 | — |
 
-Kolejność kroków 2 i 3 to kompromis: izolacja sieciowa przed triage ogranicza szkodę, ale zmienia stan, który triage
-zapisuje (połączenia). Procedura zaleca triage najpierw, chyba że trwa wyciek danych.
+Kolejność kroków 2 i 3 to kompromis: izolacja przed triage ogranicza szkodę, ale zmienia stan, który triage zapisuje.
+Domyślnie triage idzie pierwszy (w labie trwa kilka sekund), chyba że trwa wyciek danych.
+
+### Sprawdzenie na żywym scenariuszu
+
+Scenariusz 3 w fazie B, 2026-12-29 08:18–08:27 UTC, na labie po pomiarze końcowym. Atak uruchomił skrypt scenariusza
+(`setup`, `deploy`); procedurę wykonywaliśmy tylko na podstawie tego, co widzi analityk. Zapis wszystkich poleceń
+i wyników: [docs/logs/20261229-091820_ir-cwiczenie.log](logs/20261229-091820_ir-cwiczenie.log).
+
+| Czas (UTC) | Krok | Wynik |
+|---|---|---|
+| 08:18:33 | atak | `mining-sim:ci-deployer` tworzy Deployment `xmrig` |
+| 08:18:34 | detekcja | Falco: `Drop and execute new binary` (Critical) i `KRYCY Połączenie na port stratum` |
+| 08:19:44 | 1 | pod `xmrig-7dff659fcd-x4bmm` na `k3s-agent-1`, właściciel ReplicaSet; 1000m CPU |
+| 08:19:55 | 2 | paczka w 3 s, suma OK, 19 kroków (jeden oczekiwany kod ≠ 0: brak poprzedniego kontenera) |
+| 08:20:07 | 2 → 3 | audit log z paczki: Deployment utworzyło `ci-deployer` (RoleBinding `ci-deployer`) |
+| 08:20:37 | 3 | NetworkPolicy deny-all; RoleBinding usunięty; `can-i` → `no`; token atakującego → 403 |
+| 08:21:50 | 3 | druga paczka: połączenie z pulą **nadal `ESTAB`** |
+| 08:22–08:23 | 3 | kube-router akceptuje `RELATED,ESTABLISHED` przed regułami polityki; nowy pod z etykietą: DNS działa w chwili startu, po 20 s nie |
+| 08:24:16 | 4 | oś czasu: wydanie tokenu → `create deployments` tym tokenem → `cp` binarki do `/tmp` → uruchomienie → `nc :3333` |
+| 08:24:45 | 5 | zakres: tożsamość nie robiła nic poza `xmrig`; Deployment i ServiceAccount usunięte; token → 401 |
+| 08:26:30 | 5 | CPU agenta 1020m → 61m; brak nowych alertów; log koparki zachowany w logach centralnych |
+
+Wnioski, które weszły do procedury: NetworkPolicy chroni tylko przed nowymi połączeniami; usunięcie RoleBindingu nie
+unieważnia tokenu (dopiero usunięcie ServiceAccount); zakres działań sprawdzać w całym audit logu i po `user.uid`
+(ten sam login o 00:17 to inne konto, z pomiaru końcowego); działania analityka są w tym samym audit logu;
+pod żyje jeszcze ~30 s po `delete`. Ograniczenia: jeden scenariusz, jeden przebieg, analityk znał lab.
 
 ---
 
@@ -552,6 +587,8 @@ zapisuje (połączenia). Procedura zaleca triage najpierw, chyba że trwa wyciek
 - **Jeden przebieg pomiarowy**, bez powtórzeń: czasy i wolumeny to pojedyncze pomiary.
 - **Wolumen audit logu** (~7 MB/h) obejmuje aktywność labu w czasie pomiaru (scenariusze, triage, instalacje), nie stan spoczynku.
 - **CPU koparki** nie jest zmierzone w pomiarze końcowym: `kubectl top` w kroku ataku nie miał jeszcze próbki dla nowego poda.
+  W ćwiczeniu IR (sekcja 12), po ~70 s działania: 1000m, czyli limit poda.
+- **Ćwiczenie IR**: jeden scenariusz (3), jeden przebieg, analityk znał lab; scenariusze 1, 2 i 4 procedurą nie były ćwiczone.
 - **Lab**: 2 węzły, sieć host-only, pula koparki w klastrze. Prawdziwa koparka łączyłaby się na zewnątrz.
 - **Falco i Tetragon działają jednocześnie**: narzut mierzony dla obu naraz; CPU i RAM każdego podaje osobno `kubectl top pods`.
 - **Scenariusz 2**: `exec` administratora zastępuje RCE, więc w audit logu jest wpis, którego prawdziwy atak by nie zostawił.
@@ -571,6 +608,7 @@ zapisuje (połączenia). Procedura zaleca triage najpierw, chyba że trwa wyciek
 | Claude Opus 5.5 (2026-11-11) | szkielet repozytorium, diagnoza ograniczeń VPS-a (LXC), konfiguracja Limy, zebranie logów z pierwszego uruchomienia |
 | Claude Opus 4.8, Claude Code (2026-12-27) | scenariusze 2–4 (manifesty, `run.sh`), dwie reguły Falco, wpisy w macierzy i mapowaniu |
 | Claude Opus 5.5, Claude Code (2026-12-28) | integracja gałęzi, poprawki eksperymentu, pilotaż obu faz na labie, Tetragon i logi centralne, oś czasu, poprawki triage z testami, orkiestracja pomiaru końcowego, szkic raportu |
+| Claude Opus 5.5, Claude Code (2026-12-29) | analiza paczek pomiaru końcowego, macierz dowodów, rysunki osi czasu, dokumenty K.5 i K.6, przeprowadzenie i zapis ćwiczenia IR |
 
 ⟦uzupełnić ai-log.md o wpisy z 2026-12-28 i z pracy Michała⟧
 
@@ -600,7 +638,15 @@ wszystkie starty i końce procesów. Wolumen (~76 MB w kilka minut) powodował r
 z `kubectl logs`. Wykryte: liczenie typów zdarzeń w eksporcie (96% to procesy hosta). Poprawka: filtr eksportu
 i zbieranie z dysku węzła (sekcja 9).
 
-⟦wybrać do raportu co najmniej 2; resztę zostawić w ai-log.md⟧
+**Przypadek 5: test izolacji bez działającej próby kontrolnej (2026-12-29, ćwiczenie IR).** Żeby sprawdzić, czy
+NetworkPolicy blokuje nowe połączenia, AI uruchomiło pod testowy z etykietą koparki i pod kontrolny bez niej.
+Pierwsza wersja łączyła się z fałszywą pulą, która przyjmuje tylko jednego klienta (zajętego przez koparkę); druga
+używała `nslookup` z busyboxa dla krótkiej nazwy, który zwraca kod 1 przez odpowiedzi NXDOMAIN dla domen z `search`.
+W obu próbach zawiodły oba pody, więc wynik „zablokowane” byłby fałszywy. Wykryte: nieudana próba kontrolna.
+Trzecia wersja (pełna nazwa DNS) dała „działa” także dla poda z etykietą; zamiast wniosku „polityka nie działa”
+powtórzyliśmy test z opóźnieniem i wyszło opóźnienie wdrożenia reguł (działa w chwili startu, po 20 s nie).
+Wszystkie próby są w [zapisie ćwiczenia](logs/20261229-091820_ir-cwiczenie.log). Lekcja: test bez działającej próby
+kontrolnej nie dowodzi blokady.
 
 ### Co zespół zweryfikował samodzielnie i jak
 
