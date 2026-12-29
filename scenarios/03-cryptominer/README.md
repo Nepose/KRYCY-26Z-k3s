@@ -5,7 +5,7 @@
 | Wymagania | K.2, K.3 |
 | ATT&CK for Containers | T1496 Resource Hijacking, T1610 Deploy Container |
 | Punkt startowy atakującego | przejęty token / konto z prawem tworzenia Deploymentów (np. po scenariuszu 2) |
-| Status | ☑ wykonanie (skrypt) ☐ faza A ☐ faza B ☐ wpis w macierzy dowodów |
+| Status | ☑ wykonanie (skrypt) ☑ faza A ☑ faza B ☑ wpis w macierzy dowodów (pomiar końcowy) |
 
 > **Tylko symulacja.** Nie łączymy się z prawdziwą pulą wydobywczą (względy etyczne i regulaminy
 > dostawców). Koparka obciąża CPU, podrzuca binarkę o nazwie typowej dla koparki, wysyła zapytanie
@@ -44,22 +44,24 @@ Zasady wspólne i kolejność faz: [scenarios/README.md](../README.md).
 
 ## Obserwacje
 
+Źródło: pomiar końcowy `evidence/koncowy-20261228T225139Z/` (commit `14e5728`). Zestawienie wszystkich scenariuszy: [docs/evidence-matrix.md](../../docs/evidence-matrix.md).
+
 ### Faza A (domyślny k3s)
-TODO (do uzupełnienia po przebiegu na Macu). Pytanie: co zostaje po `kubectl delete deployment`?
-Hipoteza: **prawie nic trwałego**. Metryki CPU (metrics-server) to wartości chwilowe — nie są
-przechowywane, więc skok obciążenia znika. Logi koparki giną razem z podem. Bez audit logu nie ma
-śladu, *kto* utworzył Deployment. Dopóki pod żyje, triage zdejmie podrzuconą binarkę (upperdir)
-i otwarte gniazdo na :3333 — ale po usunięciu poda i tego nie ma.
+- **Przed usunięciem** (`20261228T225714Z_mining-sim_xmrig-7dff659fcd-gwkk6`): log koparki (81 B), proces `/tmp/kdevtmpfsi`
+  (nazwa `sha256sum /dev/zero`), `nc stratum-pool 3333` z połączeniem `ESTAB` na ClusterIP:3333, w warstwie FS binarka (1 119 808 B)
+  i `config.json`. Kto wdrożył koparkę: **brak**.
+- **Po usunięciu** (`20261228T230047Z_…gwkk6`): binarka, log, procesy i połączenie zniknęły. Zostało 6 eventów (ReplicaSet
+  `SuccessfulCreate`, `Killing`) i linie journala.
+- `kubectl top` w kroku ataku nie miał jeszcze próbki dla nowego poda, więc obciążenia CPU pomiar nie zawiera (pilotaż: 995m).
 
 ### Faza B (forensic readiness)
-TODO (do uzupełnienia po przebiegu na Macu). Oczekiwane:
-- **audit log API servera**: `create deployments.apps` (poziom RequestResponse) z pełną specyfikacją
-  koparki — dowód „kto i kiedy postawił koparkę” (`user.username`, `sourceIPs`, obraz, komenda).
-- **Falco**: reguła `KRYCY Połączenie na port stratum (kryptokoparka)` (T1496, WARNING) na połączenie
-  na :3333; dodatkowo warto odnotować reguły **domyślne** Falco (np. uruchomienie binarki spoza obrazu,
-  `Drop and execute new binary in container`).
-- **metrics-server**: `kubectl top pod` pokazuje ~100% jednego rdzenia — ale to obserwacja na żywo,
-  nie dowód utrwalony (patrz luki).
+- **Przed usunięciem** (`20261229T001753Z_…cmb97`): to samo co w fazie A oraz:
+  - **audit log**: `create deployments xmrig` (RequestResponse) i późniejsze `delete` przez `system:serviceaccount:mining-sim:ci-deployer`;
+  - **Falco**: `Drop and execute new binary in container` (Critical) i `KRYCY Połączenie na port stratum (kryptokoparka)`;
+  - **Tetragon**: `security_bprm_check` dla `/tmp/kdevtmpfsi` i `tcp_connect` na :3333;
+  - **logi poza węzłem**: linia „koparka (SYMULACJA) start, pula stratum-pool:3333”.
+- **Po usunięciu** (`20261229T002126Z_…cmb97`): audit log, Falco, Tetragon i log z odbiornika (`central-containers.jsonl`, 707 B,
+  łańcuch sum bez błędów). **Samej binarki już nie ma** — zostaje jej ścieżka w zdarzeniach.
 
 ## Luki widoczności
 - **Metryki nie są dowodem forensycznym.** `kubectl top` / metrics-server trzymają tylko bieżącą

@@ -35,10 +35,26 @@ dokumentacja czytana z tagu v1.8.0 repozytorium cilium/tetragon.
 | Pamięć na węzeł | ~58 MiB | ~130 MiB |
 | Wolumen | małe: tylko trafienia reguł | bez filtra ~76 MB w kilka minut na agencie (96% to procesy hosta); po filtrze: wynik pomiaru końcowego |
 
-Pilotaż posłużył do poprawek (filtr eksportu Tetragona, zbieranie z dysku węzła). Tabelę wynikową
-uzupełnia pomiar końcowy ([protokół](experiment-protocol.md)): te same kolumny, z nazwami paczek dowodów.
+Pilotaż posłużył do poprawek (filtr eksportu Tetragona, zbieranie z dysku węzła).
 
-## Wnioski wstępne
+## Z pomiaru końcowego (2026-12-29, `evidence/koncowy-20261228T225139Z/`, commit `14e5728`)
+
+Paczki „po” usunięciu poda (180 s); obie telemetrie były w nich w całości, mimo że poda już nie było.
+Tetragon: zdarzenia z namespace'u scenariusza; Falco: alerty z pełnego logu obu węzłów (`20261229T013154Z_dev_privesc`).
+
+| Scenariusz (paczka) | Falco | Tetragon |
+|---|---|---|
+| 1. Ucieczka (`20261229T002954Z_dev_privesc`) | 4 × `KRYCY Ucieczka … nsenter` (Critical), `Read sensitive file untrusted` (`head -n1 /etc/shadow`) | 5 × `setns`; 11 × `process_exec`, z czego polecenia po ucieczce (`sh`, `hostname`, `id`, `cat`, `head`, `date`, `ls`) ze znacznikiem przestrzeni montowania hosta; wszystkie z `pod=privesc` |
+| 2. Token SA (`20261229T001720Z_apps_webapp`) | `KRYCY Odczyt tokenu …` (`cat`), 3 × `Contact K8S API Server From Container` (`wget`) | 1 × `fd_install` tokenu; 14 × `process_exec` (`cat`, `wget` × 3, `tr`, `grep` …) |
+| 3. Koparka (`20261229T002126Z_…cmb97`) | `Drop and execute new binary in container` (Critical), `KRYCY Połączenie na port stratum` | `security_bprm_check` `/tmp/kdevtmpfsi`, `tcp_connect` na :3333; 14 × `process_exec` (koparka i pula) |
+| 4. Sekrety w env (`20261229T002612Z_…env-plain`) | `KRYCY Odczyt zmiennych środowiskowych …` w obu podach | 2 × `fd_install` `/proc/1/environ` (oba pody); `env`, `cat`, `tr`, `grep` |
+| Utworzenie poda privileged | nic | nic |
+| Sekrety w telemetrii | pełny token Bearer (1150 znaków) w `proc.cmdline` 3 alertów `Contact K8S API Server` | ten sam token w argumentach 4 × `process_exec` `wget` |
+| Szum polityk | brak alertów spoza scenariuszy (poza testem `make test`) | polityka 02: 369 odczytów tokenów przez pody `kube-system` i 66 przez procesy hosta w 80 min fazy B |
+| CPU / RAM na węzeł (`faza-B-zasoby.txt`) | 8m, 59–60 MiB | 2–4m, 100 MiB |
+| Wolumen | alerty w logu poda (kilkadziesiąt KB) | plik eksportu po filtrze: 2,5 MB (serwer), 4,1 MB (agent) w 80 min |
+
+## Wnioski (potwierdzone pomiarem końcowym)
 
 - **Falco mówi „co jest podejrzane”, Tetragon „co się wydarzyło”.** Falco daje mało alertów z priorytetem;
   Tetragon pełny ślad procesów, z którego da się odtworzyć polecenia atakującego, ale wymaga filtrowania

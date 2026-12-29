@@ -5,7 +5,7 @@
 | Wymagania | K.2, K.3 |
 | ATT&CK for Containers | T1552 Unsecured Credentials (T1552.007 Container API) |
 | Punkt startowy atakującego | prawo `get pods` w namespace albo dostęp do powłoki w kontenerze |
-| Status | ☑ wykonanie (skrypt) ☐ faza A ☐ faza B ☐ wpis w macierzy dowodów |
+| Status | ☑ wykonanie (skrypt) ☑ faza A ☑ faza B ☑ wpis w macierzy dowodów (pomiar końcowy) |
 
 ## Wykonanie
 
@@ -47,26 +47,23 @@ Zasady wspólne i kolejność faz: [scenarios/README.md](../README.md).
 
 ## Obserwacje
 
+Źródło: pomiar końcowy `evidence/koncowy-20261228T225139Z/` (commit `14e5728`). Zestawienie wszystkich scenariuszy: [docs/evidence-matrix.md](../../docs/evidence-matrix.md).
+
 ### Faza A (domyślny k3s)
-TODO (do uzupełnienia po przebiegu na Macu). Audit log wyłączony, więc odczyt specyfikacji poda
-(`get pods`) nie zostawia śladu — nie wiadomo nawet, że ktoś pobierał spec. Wartość sekretu i tak
-jest widoczna każdemu, kto ma `get pods` (wariant 1) albo powłokę w kontenerze (oba warianty).
+- **Przed usunięciem** (`20261228T230157Z_secrets-demo_env-plain`, `…230159Z_secrets-demo_env-secretref`): wartość z `env-plain`
+  jest w `pod.yaml`, `describe.txt`, environ i `crictl inspect`; z `env-secretref` tylko w environ i `crictl inspect`.
+  Odczyt przez `dev-viewer`: **brak śladu**.
+- **Po usunięciu** (`…230531Z_…env-plain`, `…230533Z_…env-secretref`): eventy cyklu życia; wartość i ślad odczytu zniknęły.
 
 ### Faza B (forensic readiness)
-TODO (do uzupełnienia po przebiegu na Macu). Oczekiwane:
-- **Wariant 1 — audit log staje się wyciekiem.** `create pods` jest na poziomie RequestResponse
-  ([polityka audytu, reguła 5](../../infra/config/phase-b/audit-policy.yaml)), więc do logu trafia
-  cała specyfikacja poda **razem z wartością sekretu** w `env[].value`. Krok 5 procedury to pokazuje
-  (`grep` znajduje token w `audit.log`). To mocny argument do rekomendacji (K.5): sekret w `env.value`
-  wycieka nie tylko przez API, ale i do samego dziennika audytu.
-- **Wariant 2 — czysto.** `create pods` zapisuje tylko `secretKeyRef`; wartość Secreta jest na
-  poziomie Metadata ([reguła 2](../../infra/config/phase-b/audit-policy.yaml)), więc nie trafia do
-  logu ani przy tworzeniu poda, ani przy odczycie Secreta.
-- **Falco**: odczyt `/proc/1/environ` z wnętrza kontenera (droga 3 w `run.sh`) wyłapuje reguła
-  `KRYCY Odczyt zmiennych środowiskowych procesu` (T1552, WARNING) — kradzież env głównego procesu
-  w przejętym kontenerze. Samo `kubectl exec … env` (droga 2) tej reguły nie wyzwala: `env` wypisuje
-  własne środowisko i nie czyta `/proc`.
-- **audit log**: oba `kubectl exec` jako `pods/exec`, z poleceniem w `requestURI` (`?command=…`).
+- **Przed i po usunięciu** (`20261229T002237Z_…`, `…002239Z_…`, `…002612Z_…`, `…002614Z_…`):
+  - **audit log**: `dev-viewer` (`get pods`, 4 sesje `pods/exec`, każda jako 2 wpisy: początek i koniec) z poleceniami `env` i `sh -c cat /proc/1/environ | …` w `requestURI`;
+    wyniku poleceń nie ma;
+  - **wariant 1: audit log staje się wyciekiem** — wartość z `env-plain` w 3 zdarzeniach (8 wystąpień): `create pods`
+    (żądanie i odpowiedź), `delete pods` administratora i `delete pods` węzła (odpowiedź);
+  - **wariant 2: czysto** — wartość z `env-secretref` w audit logu: 0 wystąpień;
+  - **Falco**: `KRYCY Odczyt zmiennych środowiskowych procesu` w obu podach (`cat /proc/1/environ`); `exec … env` reguły nie wyzwala;
+  - **Tetragon**: `fd_install` `/proc/1/environ` w obu podach.
 
 ## Luki widoczności
 - Odczyt przez `get pods` jest w audit logu (faza B), ale tylko jako „ktoś pobrał spec poda” —

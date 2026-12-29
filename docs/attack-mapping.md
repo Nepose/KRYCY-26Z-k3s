@@ -3,9 +3,9 @@
 | Reguła (Falco) | Technika ATT&CK | Scenariusz | Przetestowana |
 |---|---|---|---|
 | `KRYCY Odczyt tokenu ServiceAccount przez narzędzie powłoki` | T1528 Steal Application Access Token | 2 | ✅ `tests/smoke.sh`, [przykładowe zdarzenie](logs/sample-falco-sa-token-read.json) |
-| `KRYCY Ucieczka z kontenera przez nsenter` | T1611 Escape to Host | 1 | ✅ scenariusz 1, faza B, 2026-12-28 |
-| `KRYCY Połączenie na port stratum (kryptokoparka)` | T1496 Resource Hijacking | 3 | ✅ scenariusz 3, faza B, 2026-12-28 (po poprawce, patrz niżej) |
-| `KRYCY Odczyt zmiennych środowiskowych procesu` | T1552.007 Unsecured Credentials: Container API | 4 | ✅ scenariusz 4, faza B, 2026-12-28 |
+| `KRYCY Ucieczka z kontenera przez nsenter` | T1611 Escape to Host | 1 | ✅ scenariusz 1, faza B: pilotaż 2026-12-28 i pomiar końcowy 2026-12-29 |
+| `KRYCY Połączenie na port stratum (kryptokoparka)` | T1496 Resource Hijacking | 3 | ✅ scenariusz 3, faza B: pilotaż 2026-12-28 i pomiar końcowy 2026-12-29 (po poprawce, patrz niżej) |
+| `KRYCY Odczyt zmiennych środowiskowych procesu` | T1552.007 Unsecured Credentials: Container API | 4 | ✅ scenariusz 4, faza B: pilotaż 2026-12-28 i pomiar końcowy 2026-12-29 |
 
 Reguły: [detection/falco/rules/krycy-rules.yaml](../detection/falco/rules/krycy-rules.yaml).
 

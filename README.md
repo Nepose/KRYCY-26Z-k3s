@@ -14,14 +14,15 @@ Różnica między fazami daje macierz dowodów (K.3), a z niej wynikają rekomen
 | ID | Wymaganie | Gdzie | Status |
 |---|---|---|---|
 | K.1 | Odtwarzalny klaster k3s | [infra/](infra/), `make up` | ✅ od zera w ok. 3 min ([log](docs/logs/)) |
-| K.2 | 4 scenariusze ataku | [scenarios/](scenarios/) | ◐ 4/4 wykonane w obu fazach (przebieg pilotażowy 2026-12-28); opis obserwacji po pomiarze końcowym |
-| K.3 | Dowody / luki / metoda dla każdego scenariusza | [docs/evidence-matrix.md](docs/evidence-matrix.md) | ◐ dane pilotażowe; macierz wypełni pomiar końcowy ([protokół](docs/experiment-protocol.md), `tools/final-experiment.sh`) |
+| K.2 | 4 scenariusze ataku | [scenarios/](scenarios/) | ✅ 4/4 w obu fazach, pomiar końcowy 2026-12-29; obserwacje w README każdego scenariusza |
+| K.3 | Dowody / luki / metoda dla każdego scenariusza | [docs/evidence-matrix.md](docs/evidence-matrix.md) | ✅ z pomiaru końcowego, z nazwą paczki przy każdej komórce ([protokół](docs/experiment-protocol.md), `tools/final-experiment.sh`) |
 | K.4 | Falco + audit log API servera | [detection/falco/](detection/falco/), [infra/config/phase-b/](infra/config/phase-b/) | ✅ działa, `make test` OK, [przykładowe zdarzenia](docs/logs/); logi poza węzłami: [detection/central-log/](detection/central-log/) |
 | K.5 | Rekomendowana konfiguracja | [docs/forensic-readiness.md](docs/forensic-readiness.md) | ☐ szkic |
 | K.6 | Procedura IR | [docs/ir-procedure.md](docs/ir-procedure.md) | ☐ szkielet |
 | K.7 | Reguły Falco ↔ ATT&CK *(nice)* | [detection/falco/rules/](detection/falco/rules/), [docs/attack-mapping.md](docs/attack-mapping.md) | ◐ 4 reguły (T1528, T1611, T1496, T1552.007), wszystkie zadziałały w scenariuszach; mapowanie do sprawdzenia |
-| K.8 | Falco vs Tetragon *(nice)* | [detection/tetragon/](detection/tetragon/), [docs/falco-vs-tetragon.md](docs/falco-vs-tetragon.md) | ◐ Tetragon zainstalowany, 4 polityki aktywne na obu węzłach; porównanie po pomiarze końcowym |
+| K.8 | Falco vs Tetragon *(nice)* | [detection/tetragon/](detection/tetragon/), [docs/falco-vs-tetragon.md](docs/falco-vs-tetragon.md) | ✅ dokumentacja, pilotaż i pomiar końcowy: wykrycia, szum, sekrety w telemetrii, CPU/RAM, wolumen |
 | X.3 | Rozszerzenie: skrypt triage IR | [triage/](triage/), `make triage` | ✅ triage + oś czasu incydentu (`triage/timeline.py`), testy bez klastra (`make test-unit`) |
+| Raport | Raport końcowy | [docs/raport.md](docs/raport.md) | ◐ szkic z wynikami pomiaru końcowego; K.5, K.6 i sekcja AI do domknięcia |
 | AI | Sekcja AI w raporcie | [docs/ai-log.md](docs/ai-log.md) | ◐ wpisany 1 z min. 2 przypadków; brak wpisów za scenariusz 1, port libvirt i prace z 2026-12-28 |
 
 ## Architektura labu
