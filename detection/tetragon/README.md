@@ -31,7 +31,7 @@ z argumentami, podem i rodzicem. Polityki dodają zdarzenia `process_kprobe`:
 | [`krycy-02-sa-token-read`](policies/02-sa-token-read.yaml) | 2, T1528 | `fd_install` | udane otwarcie `…/serviceaccount/…/token`, dowolnym programem | `KRYCY Odczyt tokenu ServiceAccount…` (tylko narzędzia powłoki) |
 | [`krycy-03-cryptominer`](policies/03-cryptominer.yaml) | 3, T1496 | `tcp_connect` | próbę połączenia TCP na port stratum, także na adres prywatny i ClusterIP | `KRYCY Połączenie na port stratum…` |
 | (ta sama) | 3, T1496 | `security_bprm_check` | uruchomienie programu z `/tmp`, `/var/tmp`, `/dev/shm` | domyślna `Drop and execute new binary in container` |
-| [`krycy-04-proc-environ-read`](policies/04-proc-environ-read.yaml) | 4, T1552 | `fd_install` | udane otwarcie `/proc/<pid>/environ`, także z węzła | `KRYCY Odczyt zmiennych środowiskowych…` (tylko kontenery i narzędzia powłoki) |
+| [`krycy-04-proc-environ-read`](policies/04-proc-environ-read.yaml) | 4, T1552.001 | `fd_install` | udane otwarcie `/proc/<pid>/environ`, także z węzła | `KRYCY Odczyt zmiennych środowiskowych…` (tylko kontenery i narzędzia powłoki) |
 
 Wszystkie te polityki tylko obserwują. Jedyny przykład blokowania,
 [enforcement-example/sigkill-setns.yaml](enforcement-example/sigkill-setns.yaml), trzeba nałożyć ręcznie;

@@ -1,4 +1,4 @@
-# Scenariusz 4 (T1552 Unsecured Credentials): otwarcie /proc/<pid>/environ.
+# Scenariusz 4 (T1552.001 Unsecured Credentials: Credentials In Files): otwarcie /proc/<pid>/environ.
 # Odpowiednik reguły Falco "KRYCY Odczyt zmiennych środowiskowych procesu".
 #
 # Ścieżka jest liczona względem katalogu głównego procesu, więc `cat /proc/1/environ` w kontenerze
@@ -19,8 +19,8 @@ spec:
   kprobes:
     - call: fd_install
       syscall: false
-      message: "KRYCY: otwarcie /proc/<pid>/environ (T1552)"
-      tags: ["krycy", "T1552"]
+      message: "KRYCY: otwarcie /proc/<pid>/environ (T1552.001)"
+      tags: ["krycy", "T1552.001"]
       args:
         - index: 0
           type: int
