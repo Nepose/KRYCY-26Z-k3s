@@ -1,0 +1,386 @@
+# ćwiczenie procedury IR (K.6) na scenariuszu 3, faza B
+# start:     2026-12-29T08:18:32Z (UTC), koniec: 2026-12-29T08:27:12Z
+# host:      Darwin arm64, 27.2.1
+# commit:    bed994d
+# zapis:     wyjście każdego kroku przez tee do evidence/ir-drill-20261229T081820Z/<krok>.log, tu sklejone w kolejności; bez ręcznych zmian poza usunięciem kodów kolorów
+
+######## 00-atak.log
+## ATAK start 2026-12-29T08:18:32Z
+[09:18:32] scenariusz 3: (admin) namespace mining-sim, fałszywa pula i konto atakującego ci-deployer (SYMULACJA)
+namespace/mining-sim created
+deployment.apps/stratum-pool created
+service/stratum-pool created
+serviceaccount/ci-deployer created
+role.rbac.authorization.k8s.io/ci-deployer created
+rolebinding.rbac.authorization.k8s.io/ci-deployer created
+Waiting for deployment "stratum-pool" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "stratum-pool" rollout to finish: 0 of 1 updated replicas are available...
+deployment "stratum-pool" successfully rolled out
+[09:18:33] atakujący: system:serviceaccount:mining-sim:ci-deployer
+[09:18:33] scenariusz 3: (atakujący) tworzę Deployment koparki (SYMULACJA)
+deployment.apps/xmrig created
+Waiting for deployment "xmrig" rollout to finish: 0 of 1 updated replicas are available...
+deployment "xmrig" successfully rolled out
+[09:18:34] koparka działa w podzie xmrig-7dff659fcd-x4bmm na węźle: k3s-agent-1
+## ATAK koniec 2026-12-29T08:18:34Z
+
+######## 01-identyfikacja.log
+## KROK 1 identyfikacja 2026-12-29T08:19:44Z
+$ kubectl logs -n falco -l app.kubernetes.io/name=falco -c falco --since=10m --prefix | grep -E "\"priority\":\"(Critical|Error|Warning)\"" | jq: time, priority, rule, k8s.ns.name, k8s.pod.name, proc.name
+   1 2026-12-29T08:18:34	falco-rgv5g	Critical	Drop and execute new binary in container	mining-sim	xmrig-7dff659fcd-x4bmm	kdevtmpfsi
+   1 2026-12-29T08:18:34	falco-rgv5g	Warning	KRYCY Połączenie na port stratum (kryptokoparka)	mining-sim	xmrig-7dff659fcd-x4bmm	
+
+$ kubectl top pod -n mining-sim
+NAME                            CPU(cores)   MEMORY(bytes)   
+stratum-pool-6c7dcc5b56-c8q2q   0m           0Mi             
+xmrig-7dff659fcd-x4bmm          1000m        0Mi             
+$ kubectl get pod -n mining-sim -o wide
+NAME                            READY   STATUS    RESTARTS   AGE   IP           NODE          NOMINATED NODE   READINESS GATES
+stratum-pool-6c7dcc5b56-c8q2q   1/1     Running   0          72s   10.42.1.19   k3s-agent-1   <none>           <none>
+xmrig-7dff659fcd-x4bmm          1/1     Running   0          71s   10.42.1.20   k3s-agent-1   <none>           <none>
+$ kubectl get pod -n mining-sim xmrig-… -o jsonpath=owner/SA/image
+ReplicaSet/xmrig-7dff659fcd sa=default image=busybox:1.37 node=k3s-agent-1
+
+######## 02-zabezpieczenie.log
+## KROK 2 zabezpieczenie 2026-12-29T08:19:55Z
+$ triage/triage.sh -n mining-sim -p xmrig-7dff659fcd-x4bmm -o $D/triage-1-przed-izolacja
+[09:19:55] Triage mining-sim/xmrig-7dff659fcd-x4bmm -> evidence/ir-drill-20261229T081820Z/triage-1-przed-izolacja
+UWAGA: krok '10-logs/xmrig.previous.log' zakończony kodem 1
+[09:19:56] Zbieram dowody z węzła k3s-agent-1
+[09:19:58] Gotowe: evidence/ir-drill-20261229T081820Z/triage-1-przed-izolacja.tar.gz
+49d95f6b135ecc9648454b9f8ecb2fc3a34e2e4cc9b9f47125601c2cc5cb2211  triage-1-przed-izolacja.tar.gz
+rc=0
+$ shasum -a 256 -c (paczka)
+triage-1-przed-izolacja.tar.gz: OK
+2026-12-29T08:19:56Z	rc=1	10-logs/xmrig.previous.log
+set -- /var/log/tetragon/tetragon*.log*
+[ -e "$1" ] || { echo "brak pliku eksportu Tetragona na węźle (/var/log/tetragon)" >&2; exit 3; }
+for f in "$@"; do case $f in *.gz) zcat "$f" ;; *) cat "$f" ;; esac; done |
+  grep -E -e "\"process_kprobe\": ?[{]" -e "\"namespace\": ?\"$ns\"" | gzip -c sh mining-sim
+kroki: 19, niezerowe powyżej
+## KROK 2 koniec 2026-12-29T08:19:58Z
+
+######## 02b-tozsamosc.log
+## KROK 2b kto utworzył workload (audit log z paczki) 2026-12-29T08:20:07Z
+$ zcat 50-telemetry/audit.log.gz | jq: objectRef.namespace==mining-sim, verb create/patch/delete, bez system:admin
+2026-12-29T00:17:27	system:kube-scheduler	127.0.0.1	create	pods	stratum-pool-6c7dcc5b56-nr24f	201	RBAC: allowed by ClusterRoleBinding "system:kube-scheduler" of ClusterRole "system:kube-scheduler" to User "system:kube-scheduler"
+2026-12-29T00:17:27	system:kube-scheduler	127.0.0.1	create	events	stratum-pool-6c7dcc5b56-nr24f.18f5915b54010de8	201	RBAC: allowed by ClusterRoleBinding "system:kube-scheduler" of ClusterRole "system:kube-scheduler" to User "system:kube-scheduler"
+2026-12-29T00:17:28	system:serviceaccount:mining-sim:ci-deployer	192.168.64.1	create	deployments	xmrig	201	RBAC: allowed by RoleBinding "ci-deployer/mining-sim" of Role "ci-deployer" to ServiceAccount "ci-deployer/mining-sim"
+2026-12-29T00:17:28	system:kube-scheduler	127.0.0.1	create	pods	xmrig-7dff659fcd-cmb97	201	RBAC: allowed by ClusterRoleBinding "system:kube-scheduler" of ClusterRole "system:kube-scheduler" to User "system:kube-scheduler"
+2026-12-29T00:17:28	system:kube-scheduler	127.0.0.1	create	events	xmrig-7dff659fcd-cmb97.18f5915b79ba92ff	201	RBAC: allowed by ClusterRoleBinding "system:kube-scheduler" of ClusterRole "system:kube-scheduler" to User "system:kube-scheduler"
+2026-12-29T00:17:56	system:serviceaccount:mining-sim:ci-deployer	192.168.64.1	delete	deployments	xmrig	200	RBAC: allowed by RoleBinding "ci-deployer/mining-sim" of Role "ci-deployer" to ServiceAccount "ci-deployer/mining-sim"
+2026-12-29T08:18:32	system:kube-scheduler	127.0.0.1	create	pods	stratum-pool-6c7dcc5b56-c8q2q	201	RBAC: allowed by ClusterRoleBinding "system:kube-scheduler" of ClusterRole "system:kube-scheduler" to User "system:kube-scheduler"
+2026-12-29T08:18:32	system:kube-scheduler	127.0.0.1	create	events	stratum-pool-6c7dcc5b56-c8q2q.18f5ab9c0e59c8c2	201	RBAC: allowed by ClusterRoleBinding "system:kube-scheduler" of ClusterRole "system:kube-scheduler" to User "system:kube-scheduler"
+2026-12-29T08:18:33	system:serviceaccount:mining-sim:ci-deployer	192.168.64.1	create	deployments	xmrig	201	RBAC: allowed by RoleBinding "ci-deployer/mining-sim" of Role "ci-deployer" to ServiceAccount "ci-deployer/mining-sim"
+2026-12-29T08:18:33	system:kube-scheduler	127.0.0.1	create	pods	xmrig-7dff659fcd-x4bmm	201	RBAC: allowed by ClusterRoleBinding "system:kube-scheduler" of ClusterRole "system:kube-scheduler" to User "system:kube-scheduler"
+2026-12-29T08:18:33	system:kube-scheduler	127.0.0.1	create	events	xmrig-7dff659fcd-x4bmm.18f5ab9c48a39971	201	RBAC: allowed by ClusterRoleBinding "system:kube-scheduler" of ClusterRole "system:kube-scheduler" to User "system:kube-scheduler"
+$ ... same filter, all users, mining-sim, resource=deployments
+2026-12-29T00:17:27	system:admin	stratum-pool	kubectl/v1.38.0 (darwin/arm64) kubernetes/bc998a1
+2026-12-29T00:17:28	system:serviceaccount:mining-sim:ci-deployer	xmrig	kubectl/v1.38.0 (darwin/arm64) kubernetes/bc998a1
+2026-12-29T08:18:32	system:admin	stratum-pool	kubectl/v1.38.0 (darwin/arm64) kubernetes/bc998a1
+2026-12-29T08:18:33	system:serviceaccount:mining-sim:ci-deployer	xmrig	kubectl/v1.38.0 (darwin/arm64) kubernetes/bc998a1
+
+######## izolacja-netpol.yaml
+# IR krok 3: izolacja sieciowa poda koparki (deny-all ingress i egress dla etykiety app=xmrig)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ir-izolacja-xmrig
+  namespace: mining-sim
+spec:
+  podSelector:
+    matchLabels:
+      app: xmrig
+  policyTypes: ["Ingress", "Egress"]
+
+######## 03-izolacja.log
+## KROK 3 izolacja 2026-12-29T08:20:37Z
+--- przed: gniazda kontenera (z paczki 1) ---
+Netid State Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess
+tcp   ESTAB 0      0         10.42.1.20:39435 10.43.249.51:3333 users:(("nc",pid=37522,fd=3))
+$ kubectl apply -f izolacja-netpol.yaml
+networkpolicy.networking.k8s.io/ir-izolacja-xmrig created
+netpol: 2026-12-29T08:20:37Z
+$ kubectl delete rolebinding -n mining-sim ci-deployer
+rolebinding.rbac.authorization.k8s.io "ci-deployer" deleted from mining-sim namespace
+rolebinding: 2026-12-29T08:20:37Z
+$ kubectl auth can-i create deployments -n mining-sim --as=system:serviceaccount:mining-sim:ci-deployer
+no
+$ KUBECONFIG=.kube/attacker-mining-sim.config kubectl get deploy -n mining-sim   # token atakującego, wciąż ważny
+Error from server (Forbidden): deployments.apps is forbidden: User "system:serviceaccount:mining-sim:ci-deployer" cannot list resource "deployments" in API group "apps" in the namespace "mining-sim"
+
+######## 03b-weryfikacja.log
+## KROK 3b weryfikacja izolacji 2026-12-29T08:21:50Z
+[09:21:52] Gotowe: evidence/ir-drill-20261229T081820Z/triage-2-po-izolacji.tar.gz
+39cab085f95f9677c10dced1d091087f1bca67a2925bd67ff0e0e4bf243d7687  triage-2-po-izolacji.tar.gz
+--- po: gniazda kontenera (paczka 2) ---
+Netid State Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess
+tcp   ESTAB 0      0         10.42.1.20:39435 10.43.249.51:3333 users:(("nc",pid=37522,fd=3))
+--- procesy kontenera (paczka 2) ---
+PID	PPID	UID	EXE	CMDLINE
+37503	37455	0	/bin/sh	sh -c set -u
+WALLET="4xDEMOwalletKRYCYniePrawdziwy000000000000000000000000"
+echo "koparka (SYMULACJA) start, pula $POOL_HOST:$POOL_PORT"
+# 1. podrzucenie binarki koparki do zapisywalnej warstwy (dowód w upperdir)
+cp -p "$(command -v busybox)" /tmp/kdevtmpfsi || exit 1
+mkdir -p /tmp/.xmrig
+printf '{"pool":"%s:%s","wallet":"%s","algo":"rx/0"}\n' \
+  "$POOL_HOST" "$POOL_PORT" "$WALLET" > /tmp/.xmrig/config.json
+# 4. obciążenie CPU (Resource Hijacking) podrzuconą binarką. To kopia busyboxa, więc argv[0]
+#    wybiera applet; proces ma nazwę kdevtmpfsi i exe=/tmp/kdevtmpfsi (widzi to Falco i triage)
+(exec -a sha256sum /tmp/kdevtmpfsi /dev/zero) &
+# FIFO otwarte do odczytu i zapisu nie daje EOF, więc nc trzyma połączenie
+mkfifo /tmp/.xmrig/stdin
+exec 3<>/tmp/.xmrig/stdin
+while true; do
+  # 2. DNS o domenę puli
+  nslookup "$POOL_HOST" >/dev/null 2>&1 || true
+  # 3. fałszywy login i stałe połączenie na port stratum; po zerwaniu łączymy się ponownie
+  printf '{"id":1,"method":"login","params":{"login":"%s"}}\n' "$WALLET" >&3
+  nc "$POOL_HOST" "$POOL_PORT" <&3 >/dev/null 2>&1 || true
+  sleep 5
+done
+ 
+37519	37503	0	/tmp/kdevtmpfsi	sha256sum /dev/zero 
+37522	37503	0	/bin/nc	nc stratum-pool 3333 
+--- Tetragon tcp_connect z mining-sim: (czas, sport->dport) ---
+2026-12-29T00:17:28	/bin/nc	10.42.1.15:40091->10.43.215.241:3333
+2026-12-29T08:18:34	/bin/nc	10.42.1.20:39435->10.43.249.51:3333
+--- Falco KRYCY stratum, mining-sim, od 08:18 ---
+2026-12-29T08:18:34
+
+######## 03c-reguly-i-test.log
+## KROK 3c reguły kube-router dla poda 10.42.1.20 2026-12-29T08:22:13Z
+$ limactl shell k3s-agent-1 sudo iptables-save | (łańcuch KUBE-POD-FW poda 10.42.1.20)
+łańcuch: KUBE-POD-FW-NYE3BG4YSPIMBYZQ
+-A KUBE-POD-FW-NYE3BG4YSPIMBYZQ -m comment --comment "common netpol rules" -j KUBE-NWPLCY-COMMON
+-A KUBE-POD-FW-NYE3BG4YSPIMBYZQ -d 10.42.1.20/32 -m comment --comment "from local node" -m addrtype --src-type LOCAL -j ACCEPT
+-A KUBE-POD-FW-NYE3BG4YSPIMBYZQ -m comment --comment "mining-sim/ir-izolacja-xmrig policy" -j KUBE-NWPLCY-SNDSTEONEZVXBKZ6
+-A KUBE-POD-FW-NYE3BG4YSPIMBYZQ -m comment --comment "mining-sim/xmrig-7dff659fcd-x4bmm log-drop" -m mark ! --mark 0x10000/0x10000 -m limit --limit 10/min --limit-burst 10 -j NFLOG --nflog-group 100
+-A KUBE-POD-FW-NYE3BG4YSPIMBYZQ -m comment --comment "mining-sim/xmrig-7dff659fcd-x4bmm reject" -m mark ! --mark 0x10000/0x10000 -j REJECT --reject-with icmp-port-unreachable
+-A KUBE-POD-FW-NYE3BG4YSPIMBYZQ -j MARK --set-xmark 0x0/0x10000
+-A KUBE-POD-FW-NYE3BG4YSPIMBYZQ -m comment --comment "set netpol-ok mark" -j MARK --set-xmark 0x20000/0x20000
+
+## KROK 3d nowe połączenia: pod testowy z etykietą app=xmrig vs bez 2026-12-29T08:22:13Z
+app=xmrig: POLACZENIE_NIEUDANE rc=1
+app=ir-kontrola: POLACZENIE_NIEUDANE rc=1
+
+######## 03e-test-dns.log
+--- łańcuch KUBE-NWPLCY-COMMON (agent) ---
+-A KUBE-NWPLCY-COMMON -m comment --comment "\"rule to drop invalid state for pod\"" -m conntrack --ctstate INVALID -j DROP
+-A KUBE-NWPLCY-COMMON -m comment --comment "\"rule for stateful firewall for pod\"" -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+-A KUBE-NWPLCY-COMMON -p icmp -m comment --comment "allow icmp echo requests" -m icmp --icmp-type 8 -j ACCEPT
+-A KUBE-NWPLCY-COMMON -p icmp -m comment --comment "allow icmp destination unreachable messages" -m icmp --icmp-type 3 -j ACCEPT
+-A KUBE-NWPLCY-COMMON -p icmp -m comment --comment "allow icmp time exceeded messages" -m icmp --icmp-type 11 -j ACCEPT
+--- polityka KUBE-NWPLCY-SNDSTEONEZVXBKZ6 ---
+-A KUBE-NWPLCY-SNDSTEONEZVXBKZ6 -m comment --comment "rule to log dropped traffic" -m limit --limit 10/min --limit-burst 10 -m mark ! --mark 0x10000/0x10000 -j NFLOG --nflog-prefix "DROP by policy mining-sim/ir-izolacja-xmrig" --nflog-group 100
+## KROK 3e nowe połączenia (DNS): pod z etykietą app=xmrig vs bez 2026-12-29T08:22:34Z
+app=xmrig: DNS_NIEUDANE
+app=ir-kontrola: DNS_NIEUDANE
+
+######## 03f-test-dns-fqdn.log
+## KROK 3e (powtórka, FQDN; pierwsza próba błędna: busybox nslookup krótkiej nazwy zwraca 1 przez NXDOMAIN dla domen z search) 2026-12-29T08:23:06Z
+app=xmrig: DNS_OK
+app=ir-kontrola: DNS_OK
+
+######## 03g-test-dns-opoznienie.log
+## KROK 3g (FQDN, zapytanie 20 s po starcie poda) 2026-12-29T08:23:21Z
+app=xmrig (k3s-server): start 08:23:22 0s: DNS_OK 20s: DNS_NIEUDANE 
+app=ir-kontrola (k3s-server): start 08:23:22 0s: DNS_OK 20s: DNS_OK 
+
+######## 04-analiza.md
+## KROK 4 analiza 2026-12-29T08:24:16Z
+$ triage/timeline.py triage-1-przed-izolacja --ns mining-sim --since 2026-12-29T08:18:00Z --format md
+**Oś czasu incydentu: namespace mining-sim, pod xmrig-7dff659fcd-x4bmm (faza B)**
+
+| Czas (UTC) | Źródło | Kto | Co | Szczegóły |
+|---|---|---|---|---|
+| 2026-12-29T08:18:32.765Z | audit | system:admin | get namespaces mining-sim | HTTP 404; IP 192.168.64.1; klient kubectl/v1.38.0; komunikat: namespaces "mining-sim" not found |
+| 2026-12-29T08:18:32.766Z | audit | system:admin | create namespaces mining-sim | HTTP 201; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:18:32.771Z | audit | system:serviceaccount:kube-system:root-ca-cert-publisher | create configmaps kube-root-ca.crt | HTTP 201; IP 127.0.0.1; klient k3s/v1.37.2+k3s1; token JTI=e2a669ef… |
+| 2026-12-29T08:18:32.773Z | audit | system:serviceaccount:kube-system:service-account-controller | create serviceaccounts default | HTTP 201; IP 127.0.0.1; klient k3s/v1.37.2+k3s1; token JTI=67236f29… |
+| 2026-12-29T08:18:32.819Z | audit | system:admin | get deployments stratum-pool | HTTP 404; IP 192.168.64.1; klient kubectl/v1.38.0; komunikat: deployments.apps "stratum-pool" not found |
+| 2026-12-29T08:18:32.820Z | audit | system:admin | get namespaces mining-sim | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:18:32.821Z | audit | system:admin | create deployments stratum-pool | HTTP 201; IP 192.168.64.1; klient kubectl/v1.38.0; kontener pool: obraz=busybox:1.37, polecenie=sh -c „mkfifo /tmp/stdin¶exec 3\<\>/tmp/stdin¶while true; do nc -l -p 3333 \<&3 \>/dev/null 2\>&1 \|\| sleep 1; done” |
+| 2026-12-29T08:18:32.823Z | audit | system:admin | get services stratum-pool | HTTP 404; IP 192.168.64.1; klient kubectl/v1.38.0; komunikat: services "stratum-pool" not found |
+| 2026-12-29T08:18:32.824Z | audit | system:admin | get namespaces mining-sim | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:18:32.824Z | audit | system:admin | create services stratum-pool | HTTP 201; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:18:32.826Z | audit | system:serviceaccount:kube-system:deployment-controller | create replicasets stratum-pool-6c7dcc5b56 | HTTP 201; IP 127.0.0.1; klient k3s/v1.37.2+k3s1; token JTI=f0581cf7…; kontener pool: obraz=busybox:1.37, polecenie=sh -c „mkfifo /tmp/stdin¶exec 3\<\>/tmp/stdin¶while true; do nc -l -p 3333 \<&3 \>/dev/null 2\>&1 \|\| sleep 1; done” |
+| 2026-12-29T08:18:32.833Z | audit | system:serviceaccount:kube-system:endpoint-controller | create endpoints stratum-pool | HTTP 201; IP 127.0.0.1; klient k3s/v1.37.2+k3s1; token JTI=68818487… |
+| 2026-12-29T08:18:32.833Z | audit | system:serviceaccount:kube-system:endpointslice-controller | create endpointslices | HTTP 201; IP 127.0.0.1; klient k3s/v1.37.2+k3s1; token JTI=61b00aa7… |
+| 2026-12-29T08:18:32.835Z | audit | k3s-cloud-controller-manager | get services stratum-pool | HTTP 200; IP 127.0.0.1; klient k3s/v1.37.2+k3s1 |
+| 2026-12-29T08:18:32.836Z | eventy | deployment-controller | ScalingReplicaSet deployment/stratum-pool | Scaled up replica set stratum-pool-6c7dcc5b56 from 0 to 1 |
+| 2026-12-29T08:18:32.836Z | audit | system:serviceaccount:kube-system:deployment-controller | update deployments/status stratum-pool | HTTP 200; IP 127.0.0.1; klient k3s/v1.37.2+k3s1; token JTI=f0581cf7… |
+| 2026-12-29T08:18:32.840Z | audit | system:serviceaccount:kube-system:deployment-controller | update deployments/status stratum-pool | HTTP 409; IP 127.0.0.1; klient k3s/v1.37.2+k3s1; token JTI=f0581cf7…; komunikat: Operation cannot be fulfilled on deployments.apps "stratum-pool": the object has been modified; please apply your changes to the latest version and try again |
+| 2026-12-29T08:18:32.841Z | audit | system:serviceaccount:kube-system:deployment-controller | update deployments/status stratum-pool | HTTP 200; IP 127.0.0.1; klient k3s/v1.37.2+k3s1; token JTI=f0581cf7… |
+| 2026-12-29T08:18:32.841Z | audit | system:serviceaccount:kube-system:replicaset-controller | create pods | HTTP 201; IP 127.0.0.1; klient k3s/v1.37.2+k3s1; token JTI=8028da61…; kontener pool: obraz=busybox:1.37, polecenie=sh -c „mkfifo /tmp/stdin¶exec 3\<\>/tmp/stdin¶while true; do nc -l -p 3333 \<&3 \>/dev/null 2\>&1 \|\| sleep 1; done” |
+| 2026-12-29T08:18:32.842Z | audit | system:apiserver | list limitranges | HTTP 200; IP 127.0.0.1; klient k3s/v1.37.2+k3s1 |
+| 2026-12-29T08:18:32.872Z | audit | system:admin | get serviceaccounts ci-deployer | HTTP 404; IP 192.168.64.1; klient kubectl/v1.38.0; komunikat: serviceaccounts "ci-deployer" not found |
+| 2026-12-29T08:18:32.874Z | audit | system:admin | get namespaces mining-sim | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:18:32.875Z | audit | system:admin | create serviceaccounts ci-deployer | HTTP 201; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:18:32.876Z | audit | system:admin | get roles ci-deployer | HTTP 404; IP 192.168.64.1; klient kubectl/v1.38.0; komunikat: roles.rbac.authorization.k8s.io "ci-deployer" not found |
+| 2026-12-29T08:18:32.877Z | audit | system:admin | get namespaces mining-sim | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:18:32.877Z | audit | system:admin | create roles ci-deployer | HTTP 201; IP 192.168.64.1; klient kubectl/v1.38.0; uprawnienia: get,list,watch,create,patch,delete na deployments |
+| 2026-12-29T08:18:32.879Z | audit | system:admin | get rolebindings ci-deployer | HTTP 404; IP 192.168.64.1; klient kubectl/v1.38.0; komunikat: rolebindings.rbac.authorization.k8s.io "ci-deployer" not found |
+| 2026-12-29T08:18:32.880Z | audit | system:admin | get namespaces mining-sim | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:18:32.880Z | audit | system:admin | create rolebindings ci-deployer | HTTP 201; IP 192.168.64.1; klient kubectl/v1.38.0; nadaje Role ci-deployer dla: ServiceAccount ci-deployer |
+| 2026-12-29T08:18:32.910Z | audit | system:admin | get deployments stratum-pool | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:18:32.912Z | audit | system:admin | watch deployments stratum-pool (początek sesji) | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0; auditID=972c33ea |
+| 2026-12-29T08:18:32.945Z | eventy | replicaset-controller | SuccessfulCreate replicaset/stratum-pool-6c7dcc5b56 | Created pod: stratum-pool-6c7dcc5b56-c8q2q |
+| 2026-12-29T08:18:32.945Z | audit | system:serviceaccount:kube-system:replicaset-controller | update replicasets/status stratum-pool-6c7dcc5b56 | HTTP 200; IP 127.0.0.1; klient k3s/v1.37.2+k3s1; token JTI=8028da61… |
+| 2026-12-29T08:18:32.946Z | audit | system:kube-scheduler | create pods/binding stratum-pool-6c7dcc5b56-c8q2q | HTTP 201; IP 127.0.0.1; klient k3s/v1.37.2+k3s1 |
+| 2026-12-29T08:18:32.948Z | eventy | default-scheduler | Scheduled pod/stratum-pool-6c7dcc5b56-c8q2q | z: default-scheduler-lima-k3s-server; Successfully assigned mining-sim/stratum-pool-6c7dcc5b56-c8q2q to k3s-agent-1 |
+| 2026-12-29T08:18:32.949Z | audit | system:kube-scheduler | create events stratum-pool-6c7dcc5b56-c8q2q.18f5ab9c0e59c8c2 | HTTP 201; IP 127.0.0.1; klient k3s/v1.37.2+k3s1 |
+| 2026-12-29T08:18:32.949Z | audit | system:serviceaccount:kube-system:replicaset-controller | update replicasets/status stratum-pool-6c7dcc5b56 | HTTP 200; IP 127.0.0.1; klient k3s/v1.37.2+k3s1; token JTI=8028da61… |
+| 2026-12-29T08:18:32.950Z | audit | system:serviceaccount:kube-system:deployment-controller | update deployments/status stratum-pool | HTTP 200; IP 127.0.0.1; klient k3s/v1.37.2+k3s1; token JTI=f0581cf7… |
+| 2026-12-29T08:18:32.954Z | audit | system:node:k3s-agent-1 | patch pods/status stratum-pool-6c7dcc5b56-c8q2q | HTTP 200; IP 192.168.104.3; klient k3s/v1.37.2+k3s1 |
+| 2026-12-29T08:18:33.254Z | audit | system:node:k3s-agent-1 | create serviceaccounts/token default | HTTP 201; IP 192.168.104.3; klient k3s/v1.37.2+k3s1; wydano token JTI=81dd8ce3… |
+| 2026-12-29T08:18:33.646Z | eventy | kubelet | Pulled pod/stratum-pool-6c7dcc5b56-c8q2q | z: k3s-agent-1; Container image "busybox:1.37" already present on machine and can be accessed by the pod |
+| 2026-12-29T08:18:33.646Z | audit | system:node:k3s-agent-1 | patch pods/status stratum-pool-6c7dcc5b56-c8q2q | HTTP 200; IP 192.168.104.3; klient k3s/v1.37.2+k3s1 |
+| 2026-12-29T08:18:33.653Z | eventy | kubelet | Created pod/stratum-pool-6c7dcc5b56-c8q2q | z: k3s-agent-1; Container created |
+| 2026-12-29T08:18:33.674Z | tetragon | uid 0 / sh | uruchomienie sh | pod=stratum-pool-6c7dcc5b56-c8q2q; kontener=pool; proces nadrzędny=containerd-shim-runc-v2; węzeł=k3s-agent-1; proces: /bin/sh -c "mkfifo /tmp/stdin¶exec 3\<\>/tmp/stdin¶while true; do nc -l -p 3333 \<&3 \>/dev/null 2\>&1 \|\| sleep 1; done¶" |
+| 2026-12-29T08:18:33.675Z | tetragon | uid 0 / mkfifo | uruchomienie mkfifo | pod=stratum-pool-6c7dcc5b56-c8q2q; kontener=pool; proces nadrzędny=sh; węzeł=k3s-agent-1; proces: /bin/mkfifo /tmp/stdin |
+| 2026-12-29T08:18:33.676Z | tetragon | uid 0 / nc | uruchomienie nc | pod=stratum-pool-6c7dcc5b56-c8q2q; kontener=pool; proces nadrzędny=sh; węzeł=k3s-agent-1; proces: /bin/nc -l -p 3333 |
+| 2026-12-29T08:18:33.677Z | eventy | kubelet | Started pod/stratum-pool-6c7dcc5b56-c8q2q | z: k3s-agent-1; Container started |
+| 2026-12-29T08:18:33.678Z | audit | system:node:k3s-agent-1 | patch pods/status stratum-pool-6c7dcc5b56-c8q2q | HTTP 200; IP 192.168.104.3; klient k3s/v1.37.2+k3s1 |
+| 2026-12-29T08:18:33.680Z | audit | system:serviceaccount:kube-system:replicaset-controller | update replicasets/status stratum-pool-6c7dcc5b56 | HTTP 200; IP 127.0.0.1; klient k3s/v1.37.2+k3s1; token JTI=8028da61… |
+| 2026-12-29T08:18:33.681Z | audit | system:serviceaccount:kube-system:endpoint-controller | update endpoints stratum-pool | HTTP 200; IP 127.0.0.1; klient k3s/v1.37.2+k3s1; token JTI=68818487… |
+| 2026-12-29T08:18:33.681Z | audit | system:serviceaccount:kube-system:endpointslice-controller | update endpointslices stratum-pool-6pkh5 | HTTP 200; IP 127.0.0.1; klient k3s/v1.37.2+k3s1; token JTI=61b00aa7… |
+| 2026-12-29T08:18:33.685Z | audit | system:serviceaccount:kube-system:deployment-controller | update deployments/status stratum-pool | HTTP 200; IP 127.0.0.1; klient k3s/v1.37.2+k3s1; token JTI=f0581cf7… |
+| 2026-12-29T08:18:33.685Z | audit | k3s-cloud-controller-manager | get services stratum-pool | HTTP 200; IP 127.0.0.1; klient k3s/v1.37.2+k3s1 |
+| 2026-12-29T08:18:33.695Z | audit | system:admin | watch deployments stratum-pool (koniec sesji) | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0; trwało 0,783 s; auditID=972c33ea |
+| 2026-12-29T08:18:33.744Z | audit | system:admin | create serviceaccounts/token ci-deployer | HTTP 201; IP 192.168.64.1; klient kubectl/v1.38.0; wydano token JTI=55a2b52b… |
+| 2026-12-29T08:18:33.872Z | audit | system:serviceaccount:mining-sim:ci-deployer | create selfsubjectreviews | HTTP 201; IP 192.168.64.1; klient kubectl/v1.38.0; token JTI=55a2b52b… |
+| 2026-12-29T08:18:33.916Z | audit | system:serviceaccount:mining-sim:ci-deployer | get deployments xmrig | HTTP 404; IP 192.168.64.1; klient kubectl/v1.38.0; token JTI=55a2b52b…; komunikat: deployments.apps "xmrig" not found |
+| 2026-12-29T08:18:33.916Z | audit | system:serviceaccount:mining-sim:ci-deployer | get namespaces mining-sim | HTTP 403 (odmowa RBAC); IP 192.168.64.1; klient kubectl/v1.38.0; token JTI=55a2b52b…; komunikat: namespaces "mining-sim" is forbidden: User "system:serviceaccount:mining-sim:ci-deployer" cannot get resource "namespaces" in API group "" in the namespace "mining-sim" |
+| 2026-12-29T08:18:33.917Z | audit | system:serviceaccount:mining-sim:ci-deployer | create deployments xmrig | HTTP 201; IP 192.168.64.1; klient kubectl/v1.38.0; token JTI=55a2b52b…; kontener xmrig: obraz=busybox:1.37, polecenie=sh -c „set -u¶WALLET="4xDEMOwalletKRYCYniePrawdziwy000000000000000000000000"¶echo "koparka (SYMULACJA) start, pula $POOL\_HOST:$POOL\_PORT"¶# 1. podrzucenie binarki koparki do zapisywalnej warstwy (dowód w upperdir)¶cp -p "$(command -v busybox)" /tmp/kdevtmpfsi \|\| exit 1¶mkdir -p /tmp/.xmrig¶printf '{"pool":"%s:%s","wallet":"%s","algo":"rx/0"}\\n' \\¶  "$POOL\_HOST" "$POOL\_PORT" "$WALLET" \> /tmp/.xmrig/config.json¶# 4. obciążenie CPU (Resource Hijacking) podrzuconą binarką. To kopia busyboxa, więc argv\[0\]¶#    wybiera applet; proces ma nazwę kdevtmpfsi i exe=/tmp/kdevtmpfsi (widzi to Falco i triage)¶(exec -a sha256sum /tmp/kdevtmpfsi /dev/zero) &¶# FIFO otwarte do odczytu i zapisu nie daje EOF, więc nc trzyma połączenie¶mkfifo /tmp/.xmrig/stdin¶exec 3\<\>/tmp/.xmrig/stdin¶while true; do¶  # 2. DNS o domenę puli¶  nslookup "$POOL\_HOST" \>/dev/null 2\>&1 \|\| true¶  # 3. fałszywy login i stałe połączenie na port stratum; po zerwaniu łączymy się ponownie¶  printf '{"id":1,"method":"login","params":{"login":"%s"}}\\n' "$WALLET" \>&3¶  nc "$POOL\_HOST" "$POOL\_PORT" \<&3 \>/dev/null 2\>&1 \|\| true¶  sleep 5¶done”, env: POOL\_HOST=\[pominięto wartość, 12 znaków\], POOL\_PORT=\[pominięto wartość, 4 znaków\] |
+| 2026-12-29T08:18:33.919Z | audit | system:serviceaccount:kube-system:deployment-controller | create replicasets xmrig-7dff659fcd | HTTP 201; IP 127.0.0.1; klient k3s/v1.37.2+k3s1; token JTI=f0581cf7…; kontener xmrig: obraz=busybox:1.37, polecenie=sh -c „set -u¶WALLET="4xDEMOwalletKRYCYniePrawdziwy000000000000000000000000"¶echo "koparka (SYMULACJA) start, pula $POOL\_HOST:$POOL\_PORT"¶# 1. podrzucenie binarki koparki do zapisywalnej warstwy (dowód w upperdir)¶cp -p "$(command -v busybox)" /tmp/kdevtmpfsi \|\| exit 1¶mkdir -p /tmp/.xmrig¶printf '{"pool":"%s:%s","wallet":"%s","algo":"rx/0"}\\n' \\¶  "$POOL\_HOST" "$POOL\_PORT" "$WALLET" \> /tmp/.xmrig/config.json¶# 4. obciążenie CPU (Resource Hijacking) podrzuconą binarką. To kopia busyboxa, więc argv\[0\]¶#    wybiera applet; proces ma nazwę kdevtmpfsi i exe=/tmp/kdevtmpfsi (widzi to Falco i triage)¶(exec -a sha256sum /tmp/kdevtmpfsi /dev/zero) &¶# FIFO otwarte do odczytu i zapisu nie daje EOF, więc nc trzyma połączenie¶mkfifo /tmp/.xmrig/stdin¶exec 3\<\>/tmp/.xmrig/stdin¶while true; do¶  # 2. DNS o domenę puli¶  nslookup "$POOL\_HOST" \>/dev/null 2\>&1 \|\| true¶  # 3. fałszywy login i stałe połączenie na port stratum; po zerwaniu łączymy się ponownie¶  printf '{"id":1,"method":"login","params":{"login":"%s"}}\\n' "$WALLET" \>&3¶  nc "$POOL\_HOST" "$POOL\_PORT" \<&3 \>/dev/null 2\>&1 \|\| true¶  sleep 5¶done”, env: POOL\_HOST=\[pominięto wartość, 12 znaków\], POOL\_PORT=\[pominięto wartość, 4 znaków\] |
+| 2026-12-29T08:18:33.920Z | eventy | deployment-controller | ScalingReplicaSet deployment/xmrig | Scaled up replica set xmrig-7dff659fcd from 0 to 1 |
+| 2026-12-29T08:18:33.920Z | audit | system:serviceaccount:kube-system:deployment-controller | update deployments/status xmrig | HTTP 200; IP 127.0.0.1; klient k3s/v1.37.2+k3s1; token JTI=f0581cf7… |
+| 2026-12-29T08:18:33.921Z | audit | system:serviceaccount:kube-system:replicaset-controller | create pods | HTTP 201; IP 127.0.0.1; klient k3s/v1.37.2+k3s1; token JTI=8028da61…; kontener xmrig: obraz=busybox:1.37, polecenie=sh -c „set -u¶WALLET="4xDEMOwalletKRYCYniePrawdziwy000000000000000000000000"¶echo "koparka (SYMULACJA) start, pula $POOL\_HOST:$POOL\_PORT"¶# 1. podrzucenie binarki koparki do zapisywalnej warstwy (dowód w upperdir)¶cp -p "$(command -v busybox)" /tmp/kdevtmpfsi \|\| exit 1¶mkdir -p /tmp/.xmrig¶printf '{"pool":"%s:%s","wallet":"%s","algo":"rx/0"}\\n' \\¶  "$POOL\_HOST" "$POOL\_PORT" "$WALLET" \> /tmp/.xmrig/config.json¶# 4. obciążenie CPU (Resource Hijacking) podrzuconą binarką. To kopia busyboxa, więc argv\[0\]¶#    wybiera applet; proces ma nazwę kdevtmpfsi i exe=/tmp/kdevtmpfsi (widzi to Falco i triage)¶(exec -a sha256sum /tmp/kdevtmpfsi /dev/zero) &¶# FIFO otwarte do odczytu i zapisu nie daje EOF, więc nc trzyma połączenie¶mkfifo /tmp/.xmrig/stdin¶exec 3\<\>/tmp/.xmrig/stdin¶while true; do¶  # 2. DNS o domenę puli¶  nslookup "$POOL\_HOST" \>/dev/null 2\>&1 \|\| true¶  # 3. fałszywy login i stałe połączenie na port stratum; po zerwaniu łączymy się ponownie¶  printf '{"id":1,"method":"login","params":{"login":"%s"}}\\n' "$WALLET" \>&3¶  nc "$POOL\_HOST" "$POOL\_PORT" \<&3 \>/dev/null 2\>&1 \|\| true¶  sleep 5¶done”, env: POOL\_HOST=\[pominięto wartość, 12 znaków\], POOL\_PORT=\[pominięto wartość, 4 znaków\] |
+| 2026-12-29T08:18:33.922Z | eventy | replicaset-controller | SuccessfulCreate replicaset/xmrig-7dff659fcd | Created pod: xmrig-7dff659fcd-x4bmm |
+| 2026-12-29T08:18:33.922Z | audit | system:serviceaccount:kube-system:replicaset-controller | update replicasets/status xmrig-7dff659fcd | HTTP 200; IP 127.0.0.1; klient k3s/v1.37.2+k3s1; token JTI=8028da61… |
+| 2026-12-29T08:18:33.923Z | audit | system:kube-scheduler | create pods/binding xmrig-7dff659fcd-x4bmm | HTTP 201; IP 127.0.0.1; klient k3s/v1.37.2+k3s1 |
+| 2026-12-29T08:18:33.924Z | audit | system:serviceaccount:kube-system:replicaset-controller | update replicasets/status xmrig-7dff659fcd | HTTP 200; IP 127.0.0.1; klient k3s/v1.37.2+k3s1; token JTI=8028da61… |
+| 2026-12-29T08:18:33.926Z | eventy | default-scheduler | Scheduled pod/xmrig-7dff659fcd-x4bmm | z: default-scheduler-lima-k3s-server; Successfully assigned mining-sim/xmrig-7dff659fcd-x4bmm to k3s-agent-1 |
+| 2026-12-29T08:18:33.926Z | audit | system:kube-scheduler | create events xmrig-7dff659fcd-x4bmm.18f5ab9c48a39971 | HTTP 201; IP 127.0.0.1; klient k3s/v1.37.2+k3s1 |
+| 2026-12-29T08:18:33.927Z | audit | system:serviceaccount:kube-system:deployment-controller | update deployments/status xmrig | HTTP 409; IP 127.0.0.1; klient k3s/v1.37.2+k3s1; token JTI=f0581cf7…; komunikat: Operation cannot be fulfilled on deployments.apps "xmrig": the object has been modified; please apply your changes to the latest version and try again |
+| 2026-12-29T08:18:33.928Z | audit | system:serviceaccount:kube-system:deployment-controller | update deployments/status xmrig | HTTP 200; IP 127.0.0.1; klient k3s/v1.37.2+k3s1; token JTI=f0581cf7… |
+| 2026-12-29T08:18:33.930Z | audit | system:node:k3s-agent-1 | patch pods/status xmrig-7dff659fcd-x4bmm | HTTP 200; IP 192.168.104.3; klient k3s/v1.37.2+k3s1 |
+| 2026-12-29T08:18:33.952Z | audit | system:serviceaccount:mining-sim:ci-deployer | get deployments xmrig | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0; token JTI=55a2b52b… |
+| 2026-12-29T08:18:33.955Z | audit | system:serviceaccount:mining-sim:ci-deployer | watch deployments xmrig (początek sesji) | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0; token JTI=55a2b52b…; auditID=bc26c036 |
+| 2026-12-29T08:18:34.060Z | audit | system:node:k3s-agent-1 | create serviceaccounts/token default | HTTP 201; IP 192.168.104.3; klient k3s/v1.37.2+k3s1; wydano token JTI=e0efa2bb… |
+| 2026-12-29T08:18:34.312Z | eventy | kubelet | Pulled pod/xmrig-7dff659fcd-x4bmm | z: k3s-agent-1; Container image "busybox:1.37" already present on machine and can be accessed by the pod |
+| 2026-12-29T08:18:34.312Z | audit | system:node:k3s-agent-1 | patch pods/status xmrig-7dff659fcd-x4bmm | HTTP 200; IP 192.168.104.3; klient k3s/v1.37.2+k3s1 |
+| 2026-12-29T08:18:34.318Z | eventy | kubelet | Created pod/xmrig-7dff659fcd-x4bmm | z: k3s-agent-1; Container created |
+| 2026-12-29T08:18:34.347Z | tetragon | uid 0 / sh | uruchomienie sh | pod=xmrig-7dff659fcd-x4bmm; kontener=xmrig; proces nadrzędny=containerd-shim-runc-v2; węzeł=k3s-agent-1; proces: /bin/sh -c "set -u¶WALLET="4xDEMOwalletKRYCYniePrawdziwy000000000000000000000000"¶echo "koparka (SYMULACJA) start, pula $POOL\_HOST:$POOL\_PORT"¶# 1. podrzucenie binarki koparki do zapisywalnej warstwy (dowód w upperdir)¶cp -p "$(command -v busybox)" /tmp/kdevtmpfsi \|\| exit 1¶mkdir -p /tmp/.xmrig¶printf '{"pool":"%s:%s","wallet":"%s","algo":"rx/0"}\\n' \\¶  "$POOL\_HOST" "$POOL\_PORT" "$WALLET" \> /tmp/.xmrig/config.json¶# 4. obciążenie CPU (Resource Hijacking) podrzuconą binarką. To kopia busyboxa, więc argv\[0\]¶#    wybiera applet; proces ma nazwę kdevtmpfsi i exe=/tmp/kdevtmpfsi (widzi to Falco i triage)¶(exec -a sha256sum /tmp/kdevtmpfsi /dev/zero) &¶# FIFO otwarte do odczytu i zapisu nie daje EOF, więc nc trzyma połączenie¶mkfifo /tmp/.xmrig/stdin¶exec 3\<\>/tmp/.xmrig/stdin¶while true; do¶  # 2. DNS o domenę puli¶  nslookup "$POOL\_HOST" \>/dev/null 2\>&1 \|\| true¶  # 3. fałszywy login i stałe połączenie na port stratum; po zerwaniu łączymy się ponownie¶  printf '{"id":1,"method":"login","params":{"login":"%s"}}\\n' "$WALLET" \>&3¶  nc "$POOL\_HOST" "$POOL\_PORT" \<&3 \>/dev/null 2\>&1 \|\| true¶  sleep 5¶done¶" |
+| 2026-12-29T08:18:34.348Z | tetragon | uid 0 / cp | uruchomienie cp | pod=xmrig-7dff659fcd-x4bmm; kontener=xmrig; proces nadrzędny=sh; węzeł=k3s-agent-1; proces: /bin/cp -p /bin/busybox /tmp/kdevtmpfsi |
+| 2026-12-29T08:18:34.348Z | tetragon | uid 0 / mkdir | uruchomienie mkdir | pod=xmrig-7dff659fcd-x4bmm; kontener=xmrig; proces nadrzędny=sh; węzeł=k3s-agent-1; proces: /bin/mkdir -p /tmp/.xmrig |
+| 2026-12-29T08:18:34.349Z | eventy | kubelet | Started pod/xmrig-7dff659fcd-x4bmm | z: k3s-agent-1; Container started |
+| 2026-12-29T08:18:34.349Z | tetragon | uid 0 / sh | KRYCY: uruchomienie z katalogu tymczasowego (T1496) | pod=xmrig-7dff659fcd-x4bmm; kontener=xmrig; proces nadrzędny=sh; węzeł=k3s-agent-1; ATT&CK T1496; proces: /bin/sh -c "set -u¶WALLET="4xDEMOwalletKRYCYniePrawdziwy000000000000000000000000"¶echo "koparka (SYMULACJA) start, pula $POOL\_HOST:$POOL\_PORT"¶# 1. podrzucenie binarki koparki do zapisywalnej warstwy (dowód w upperdir)¶cp -p "$(command -v busybox)" /tmp/kdevtmpfsi \|\| exit 1¶mkdir -p /tmp/.xmrig¶printf '{"pool":"%s:%s","wallet":"%s","algo":"rx/0"}\\n' \\¶  "$POOL\_HOST" "$POOL\_PORT" "$WALLET" \> /tmp/.xmrig/config.json¶# 4. obciążenie CPU (Resource Hijacking) podrzuconą binarką. To kopia busyboxa, więc argv\[0\]¶#    wybiera applet; proces ma nazwę kdevtmpfsi i exe=/tmp/kdevtmpfsi (widzi to Falco i triage)¶(exec -a sha256sum /tmp/kdevtmpfsi /dev/zero) &¶# FIFO otwarte do odczytu i zapisu nie daje EOF, więc nc trzyma połączenie¶mkfifo /tmp/.xmrig/stdin¶exec 3\<\>/tmp/.xmrig/stdin¶while true; do¶  # 2. DNS o domenę puli¶  nslookup "$POOL\_HOST" \>/dev/null 2\>&1 \|\| true¶  # 3. fałszywy login i stałe połączenie na port stratum; po zerwaniu łączymy się ponownie¶  printf '{"id":1,"method":"login","params":{"login":"%s"}}\\n' "$WALLET" \>&3¶  nc "$POOL\_HOST" "$POOL\_PORT" \<&3 \>/dev/null 2\>&1 \|\| true¶  sleep 5¶done¶"; security\_bprm\_check(/tmp/kdevtmpfsi) |
+| 2026-12-29T08:18:34.349Z | falco | root / kdevtmpfsi | Drop and execute new binary in container | \[Critical\]; pod=xmrig-7dff659fcd-x4bmm; kontener=xmrig; proces nadrzędny=sh; węzeł=k3s-agent-1; proces: kdevtmpfsi /dev/zero |
+| 2026-12-29T08:18:34.349Z | tetragon | uid 0 / kdevtmpfsi | uruchomienie kdevtmpfsi | pod=xmrig-7dff659fcd-x4bmm; kontener=xmrig; proces nadrzędny=sh; węzeł=k3s-agent-1; proces: /tmp/kdevtmpfsi /dev/zero |
+| 2026-12-29T08:18:34.349Z | tetragon | uid 0 / mkfifo | uruchomienie mkfifo | pod=xmrig-7dff659fcd-x4bmm; kontener=xmrig; proces nadrzędny=sh; węzeł=k3s-agent-1; proces: /bin/mkfifo /tmp/.xmrig/stdin |
+| 2026-12-29T08:18:34.351Z | tetragon | uid 0 / nslookup | uruchomienie nslookup | pod=xmrig-7dff659fcd-x4bmm; kontener=xmrig; proces nadrzędny=sh; węzeł=k3s-agent-1; proces: /bin/nslookup stratum-pool |
+| 2026-12-29T08:18:34.351Z | audit | system:node:k3s-agent-1 | patch pods/status xmrig-7dff659fcd-x4bmm | HTTP 200; IP 192.168.104.3; klient k3s/v1.37.2+k3s1 |
+| 2026-12-29T08:18:34.352Z | tetragon | uid 0 / nc | uruchomienie nc | pod=xmrig-7dff659fcd-x4bmm; kontener=xmrig; proces nadrzędny=sh; węzeł=k3s-agent-1; proces: /bin/nc stratum-pool 3333 |
+| 2026-12-29T08:18:34.353Z | tetragon | uid 0 / nc | KRYCY: połączenie na port stratum (T1496) | pod=xmrig-7dff659fcd-x4bmm; kontener=xmrig; proces nadrzędny=sh; węzeł=k3s-agent-1; ATT&CK T1496; proces: /bin/nc stratum-pool 3333; tcp\_connect(10.42.1.20:39435 -\> 10.43.249.51:3333) |
+| 2026-12-29T08:18:34.354Z | falco | ? / nc | KRYCY Połączenie na port stratum (kryptokoparka) | \[Warning\]; pod=xmrig-7dff659fcd-x4bmm; kontener=xmrig; węzeł=k3s-agent-1; ATT&CK T1496; proces: nc stratum-pool 3333; plik/połączenie: 10.42.1.20:39435-\>10.43.249.51:3333 |
+| 2026-12-29T08:18:34.355Z | audit | system:serviceaccount:kube-system:replicaset-controller | update replicasets/status xmrig-7dff659fcd | HTTP 200; IP 127.0.0.1; klient k3s/v1.37.2+k3s1; token JTI=8028da61… |
+| 2026-12-29T08:18:34.357Z | audit | system:serviceaccount:kube-system:deployment-controller | update deployments/status xmrig | HTTP 200; IP 127.0.0.1; klient k3s/v1.37.2+k3s1; token JTI=f0581cf7… |
+| 2026-12-29T08:18:34.360Z | audit | system:serviceaccount:mining-sim:ci-deployer | watch deployments xmrig (koniec sesji) | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0; token JTI=55a2b52b…; trwało 0,405 s; auditID=bc26c036 |
+| 2026-12-29T08:18:34.393Z | audit | system:admin | list pods | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:18:34.425Z | audit | system:admin | get pods xmrig-7dff659fcd-x4bmm | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:18:34.451Z | audit | system:serviceaccount:logging:fluent-bit | get pods xmrig-7dff659fcd-x4bmm | HTTP 200; IP 192.168.104.3; klient Fluent-Bit; token JTI=3c5dc2a0…; żądanie z poda fluent-bit-wl28g (węzeł k3s-agent-1) |
+| 2026-12-29T08:19:42.416Z | audit | system:node:k3s-agent-1 | patch pods/status xmrig-7dff659fcd-x4bmm | HTTP 200; IP 192.168.104.3; klient k3s/v1.37.2+k3s1 |
+| 2026-12-29T08:19:44.690Z | audit | system:admin | list pods | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:19:44.722Z | audit | system:admin | list pods | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:19:44.752Z | audit | system:admin | list pods | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:19:44.783Z | audit | system:admin | get pods xmrig-7dff659fcd-x4bmm | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:19:55.866Z | audit | system:admin | get pods xmrig-7dff659fcd-x4bmm | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:19:55.897Z | audit | system:admin | get pods xmrig-7dff659fcd-x4bmm | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:19:55.929Z | audit | system:admin | get pods xmrig-7dff659fcd-x4bmm | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:19:55.961Z | audit | system:admin | get pods xmrig-7dff659fcd-x4bmm | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:19:55.993Z | audit | system:admin | get pods xmrig-7dff659fcd-x4bmm | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:19:56.024Z | audit | system:admin | get pods xmrig-7dff659fcd-x4bmm | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:19:56.061Z | audit | system:admin | get pods xmrig-7dff659fcd-x4bmm | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:19:56.063Z | audit | system:admin | get pods/log xmrig-7dff659fcd-x4bmm (początek sesji) | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0; auditID=f6462a6c |
+| 2026-12-29T08:19:56.065Z | audit | system:admin | get pods/log xmrig-7dff659fcd-x4bmm (koniec sesji) | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0; trwało 0,002 s; auditID=f6462a6c |
+| 2026-12-29T08:19:56.101Z | audit | system:admin | get pods xmrig-7dff659fcd-x4bmm | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:19:56.103Z | audit | system:admin | get pods/log xmrig-7dff659fcd-x4bmm (początek sesji) | HTTP 400; IP 192.168.64.1; klient kubectl/v1.38.0; auditID=40f3dbc4; komunikat: previous terminated container "xmrig" in pod "xmrig-7dff659fcd-x4bmm" not found |
+| 2026-12-29T08:19:56.104Z | audit | system:admin | get pods/log xmrig-7dff659fcd-x4bmm (koniec sesji) | HTTP 400; IP 192.168.64.1; klient kubectl/v1.38.0; trwało 0,001 s; auditID=40f3dbc4; szczegóły jak we wpisie początku |
+| 2026-12-29T08:19:56.141Z | audit | system:admin | get pods xmrig-7dff659fcd-x4bmm | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:19:56.179Z | audit | system:admin | get pods xmrig-7dff659fcd-x4bmm | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:19:56.182Z | audit | system:admin | get pods xmrig-7dff659fcd-x4bmm | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:19:57.036Z | audit | system:admin | list pods | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:19:57.075Z | audit | system:admin | get serviceaccounts default | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:19:57.113Z | audit | system:admin | list rolebindings | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+| 2026-12-29T08:19:57.199Z | audit | system:admin | list networkpolicies | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0 |
+Paczka: triage-1-przed-izolacja; wybór: namespace mining-sim, pod xmrig-7dff659fcd-x4bmm (faza B)
+audit:  wczytano 46950, wybrano 95, pominięto 46855 (poza namespace: 46547, poza zakresem czasu: 308), nieczytelne 0; dane od 2026-12-29T00:11:22.202Z do 2026-12-29T08:19:57.199Z
+falco:  wczytano 28, wybrano 2, pominięto 26 (poza namespace: 24, poza zakresem czasu: 2), nieczytelne 0, linie tekstu startowego (nie JSON) 37; dane od 2026-12-29T00:12:31.176Z do 2026-12-29T08:18:34.450Z
+tetragon: wczytano 1059, wybrano 12, pominięto 1047 (koniec procesu (process_exit): 20, poza namespace: 1011, poza zakresem czasu: 16), nieczytelne 0; dane od 2026-12-29T00:13:17.333Z do 2026-12-29T08:19:56.598Z
+eventy: wczytano 132, wybrano 12, pominięto 120 (poza namespace: 120), nieczytelne 0; dane od 2026-12-29T00:11:24.037Z do 2026-12-29T08:18:34.349Z
+host:   wczytano 623, wybrano 0, pominięto 623 (poza wybraną ścieżką: 623), nieczytelne 0; dane od 2026-12-28T22:51:52.068Z do 2026-12-29T08:19:56.752Z
+Pominięte sekrety (znaczniki w wyniku): 6; oryginały są w paczce
+
+######## 05-usuniecie.log
+## KROK 5 usunięcie 2026-12-29T08:24:45Z
+--- zakres: wszystkie zapisy tożsamości ci-deployer (paczka 1, od 08:18) ---
+   1 create	-	selfsubjectreviews	-	201
+   1 create	mining-sim	deployments	xmrig	201
+   1 get	mining-sim	deployments	xmrig	200
+   1 get	mining-sim	deployments	xmrig	404
+   1 get	mining-sim	namespaces	mining-sim	403
+   2 watch	mining-sim	deployments	xmrig	200
+$ kubectl delete deployment -n mining-sim xmrig
+deployment.apps "xmrig" deleted from mining-sim namespace
+pod/xmrig-7dff659fcd-x4bmm condition met
+deployment usunięty: 2026-12-29T08:25:16Z
+$ kubectl delete serviceaccount -n mining-sim ci-deployer   # unieważnia tokeny związane z tym SA
+serviceaccount "ci-deployer" deleted from mining-sim namespace
+$ KUBECONFIG=.kube/attacker-mining-sim.config kubectl get deploy -n mining-sim
+error: You must be logged in to the server (Unauthorized)
+$ kubectl get all,networkpolicy,rolebinding,role,sa -n mining-sim
+NAME                                READY   STATUS    RESTARTS   AGE
+pod/stratum-pool-6c7dcc5b56-c8q2q   1/1     Running   0          6m47s
+
+NAME                   TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)    AGE
+service/stratum-pool   ClusterIP   10.43.249.51   <none>        3333/TCP   6m47s
+
+NAME                           READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/stratum-pool   1/1     1            1           6m47s
+
+NAME                                      DESIRED   CURRENT   READY   AGE
+replicaset.apps/stratum-pool-6c7dcc5b56   1         1         1       6m47s
+
+NAME                                                POD-SELECTOR   AGE
+networkpolicy.networking.k8s.io/ir-izolacja-xmrig   app=xmrig      4m42s
+
+NAME                                         CREATED AT
+role.rbac.authorization.k8s.io/ci-deployer   2026-12-29T08:18:32Z
+
+NAME                     AGE
+serviceaccount/default   6m47s
+$ kubectl top node
+NAME          CPU(cores)   CPU(%)   MEMORY(bytes)   MEMORY(%)   
+k3s-agent-1   1020m        51%      526Mi           13%         
+k3s-server    39m          1%       1155Mi          29%         
+--- logi koparki po usunięciu poda: logi centralne ---
+linii: 1
+2026-12-29T08:18:34.347804952Z	koparka (SYMULACJA) start, pula stratum-pool:3333
+porcji: 409, błędów: 0, ostatnie ogniwo: 7294d7f99974a67473726d2c3ec02cf4d70dcb4da5a84391fc78cb1f88b90e5c
+
+######## 05b-weryfikacja.log
+## KROK 5b weryfikacja i odtworzenie 2026-12-29T08:26:30Z
+$ kubectl top node
+NAME          CPU(cores)   CPU(%)   MEMORY(bytes)   MEMORY(%)   
+k3s-agent-1   61m          3%       518Mi           13%         
+k3s-server    119m         5%       1141Mi          29%         
+--- Falco: alerty Warning+ od 08:25:16 (po usunięciu) ---
+(koniec listy)
+$ scenarios/03-cryptominer/run.sh clean
+UWAGA: usuwam namespace mining-sim (koparka + fałszywa pula) — rób to DOPIERO po triage
+namespace "mining-sim" deleted
+namespace/mining-sim condition met
+## KONIEC ĆWICZENIA 2026-12-29T08:27:12Z

@@ -27,6 +27,13 @@ Logi z 2026-12-28 podają commit `30c5cfc`; po przepisaniu historii (zmienione t
 | `20261228-221227_phase-b.log` | przełączenie na fazę B w 9 s | K.4, K.5 |
 | `20261228-221236_falco.log` | instalacja Falco (chart 9.2.2) na obu węzłach | K.4 |
 | `20261228-221333_test.log` | test end-to-end na odtworzonym klastrze | K.1, K.4, K.7 |
+| `20261228-235140_up.log` | pomiar końcowy: klaster od zera, oba węzły Ready w 53 s (obraz w pamięci podręcznej) | K.1 |
+| `20261229-011117_phase-b.log` | pomiar końcowy: przełączenie na fazę B w 10 s | K.4, K.5 |
+| `20261229-011127_falco.log` | pomiar końcowy: instalacja Falco | K.4 |
+| `20261229-011216_central-log.log` | pomiar końcowy: odbiornik i Fluent Bit (logi poza węzłami) | K.4, K.5 |
+| `20261229-011231_tetragon.log` | pomiar końcowy: instalacja Tetragona z politykami | K.8 |
+| `20261229-011318_test.log` | pomiar końcowy: test end-to-end w fazie B | K.1, K.4, K.7 |
+| `20261229-091820_ir-cwiczenie.log` | ćwiczenie procedury IR na scenariuszu 3: polecenia i wyniki kroków 1–5 (sklejone wyjścia `tee`, nie `make rec`) | K.6, X.3 |
 | `sample-audit-selfsubjectrulesreview.json` | audit log, poziom Request: rozpoznanie uprawnień (`kubectl auth can-i --list`) | K.4 |
 | `sample-audit-pod-create.json` | audit log, poziom RequestResponse: utworzenie poda z pełną specyfikacją | K.4 |
 | `sample-falco-sa-token-read.json` | Falco: reguła projektu `KRYCY Odczyt tokenu ServiceAccount…` (T1528) | K.4, K.7 |
