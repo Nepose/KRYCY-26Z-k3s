@@ -84,8 +84,9 @@ lima_ensure_vm() {
 
 # wait_cluster_ready — czeka, aż API odpowiada i wszystkie węzły labu są Ready.
 wait_cluster_ready() {
-  local want ready i
+  local want ready i start
   want=$(all_nodes | wc -w | tr -d ' ')
+  start=$(date +%s)
   log "Czekam na API i $want węzeł(y) w stanie Ready…"
   for i in $(seq 1 90); do
     # `|| true`: zaraz po starcie API nie odpowiada, a przy set -e + pipefail przerwałoby to skrypt
@@ -97,5 +98,5 @@ wait_cluster_ready() {
     [ $((i % 15)) -eq 0 ] && log "…nadal czekam (Ready: ${ready:-0}/$want)"
     sleep 2
   done
-  die "klaster nie osiągnął gotowości w 3 minuty"
+  die "klaster nie osiągnął gotowości w $(( $(date +%s) - start )) s (90 prób co 2 s plus narzut kubectl)"
 }

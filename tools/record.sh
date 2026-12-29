@@ -6,6 +6,7 @@
 set -uo pipefail
 REPO_ROOT=$(cd "$(dirname "$0")/.." && pwd)
 [ $# -ge 2 ] || { echo "Użycie: $0 NAZWA POLECENIE..." >&2; exit 2; }
+command -v perl >/dev/null 2>&1 || { echo "Błąd: brak polecenia 'perl' (usuwa kody ANSI z logu; bez niego log byłby pusty)" >&2; exit 2; }
 name=$1; shift
 
 dir="$REPO_ROOT/docs/logs"

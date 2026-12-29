@@ -33,7 +33,7 @@ else
 fi
 
 echo "[3] Falco"
-if kubectl get ns falco >/dev/null 2>&1; then
+if kubectl get daemonset -n falco falco >/dev/null 2>&1; then
   pod="krycy-smoke-$(date +%s)"
   kubectl run "$pod" -n default --image=busybox:1.37 --restart=Never --command -- \
     sh -c 'cat /var/run/secrets/kubernetes.io/serviceaccount/token >/dev/null' >/dev/null

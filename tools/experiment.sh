@@ -39,7 +39,7 @@ scenario_pods() {
   case $1 in
     1) echo privesc ;;
     2) echo webapp ;;
-    3) kubectl get pod -n mining-sim -l app=xmrig -o jsonpath='{.items[0].metadata.name}' ;;
+    3) kubectl get pod -n mining-sim -l app=xmrig -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' ;;
     4) echo env-plain env-secretref ;;
   esac
 }
@@ -85,6 +85,7 @@ for s in $SC; do
   log "=== scenariusz $s ($dir), faza $PHASE ==="
   must "$s-1-atak" "$run"
   pods=$(scenario_pods "$s")
+  [ -n "$pods" ] || die "scenariusz $s: brak podów do triage (czy atak utworzył pody? zob. ${RUN#"$REPO_ROOT"/}/$s-1-atak.log)"
   sleep "$SETTLE"
   for p in $pods; do must "$s-2-triage-przed-$p" "$REPO_ROOT/triage/triage.sh" -n "$ns" -p "$p"; done
   must "$s-3-usuniecie" "$run" delete
