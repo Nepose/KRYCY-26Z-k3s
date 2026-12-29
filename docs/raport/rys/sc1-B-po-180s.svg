@@ -1,0 +1,271 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1569" viewBox="0 0 1000 1569" font-family="Helvetica, Arial, 'Liberation Sans', sans-serif" role="img" xml:lang="pl">
+<title>Oś czasu incydentu: namespace dev, pod privesc; audit log tylko dla: dev:ci-deployer (faza B)</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<line x1="157.0" y1="121" x2="157.0" y2="1545.0" stroke="#dcdcdc" stroke-width="1"/>
+<line x1="231.0" y1="121" x2="231.0" y2="1545.0" stroke="#dcdcdc" stroke-width="1"/>
+<line x1="305.0" y1="121" x2="305.0" y2="1545.0" stroke="#dcdcdc" stroke-width="1"/>
+<line x1="379.0" y1="121" x2="379.0" y2="1545.0" stroke="#dcdcdc" stroke-width="1"/>
+<line x1="453.0" y1="121" x2="453.0" y2="1545.0" stroke="#dcdcdc" stroke-width="1"/>
+<rect x="24" y="1337.0" width="952" height="20" fill="#f3f3f3"/>
+<text x="24.0" y="38.0" font-size="17" fill="#191919" font-weight="bold">Oś czasu incydentu: namespace dev, pod privesc; audit log tylko dla: dev:ci-deployer (faza B)</text>
+<text x="24.0" y="59.0" font-size="12" fill="#5c5c5c">2026-12-29. Czas UTC, oś nieliniowa (przerwy opisane). Wpisów: 44, wierszy: 27; ×N = N wpisów zwiniętych w wiersz, SA = service account.</text>
+<text x="24.0" y="111.0" font-size="11" fill="#5c5c5c">Czas</text>
+<text x="157.0" y="97.0" font-size="11" fill="#191919" font-weight="bold" text-anchor="middle">Service</text>
+<text x="157.0" y="111.0" font-size="11" fill="#191919" font-weight="bold" text-anchor="middle">account</text>
+<text x="231.0" y="97.0" font-size="11" fill="#191919" font-weight="bold" text-anchor="middle">Eventy</text>
+<text x="231.0" y="111.0" font-size="11" fill="#191919" font-weight="bold" text-anchor="middle">K8s</text>
+<text x="305.0" y="97.0" font-size="11" fill="#191919" font-weight="bold" text-anchor="middle">Falco</text>
+<text x="305.0" y="111.0" font-size="11" fill="#191919" font-weight="bold" text-anchor="middle">(runtime)</text>
+<text x="379.0" y="97.0" font-size="11" fill="#191919" font-weight="bold" text-anchor="middle">Tetragon</text>
+<text x="379.0" y="111.0" font-size="11" fill="#191919" font-weight="bold" text-anchor="middle">(runtime)</text>
+<text x="453.0" y="97.0" font-size="11" fill="#191919" font-weight="bold" text-anchor="middle">Pliki</text>
+<text x="453.0" y="111.0" font-size="11" fill="#191919" font-weight="bold" text-anchor="middle">hosta</text>
+<text x="504.0" y="111.0" font-size="11" fill="#5c5c5c">Co się stało</text>
+<g><title>2026-12-29T00:26:25.247Z | audit | system:serviceaccount:dev:ci-deployer | create selfsubjectreviews | HTTP 201; IP 192.168.64.1; klient kubectl/v1.38.0; token JTI=708cd1db…
+2026-12-29T00:26:25.915Z | audit | system:serviceaccount:dev:ci-deployer | create selfsubjectreviews | HTTP 201; IP 192.168.64.1; klient kubectl/v1.38.0; token JTI=427e4eb2…</title>
+<rect x="24" y="121.0" width="952" height="44.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="141.0" font-size="12" fill="#191919">00:26:25.247</text>
+<line x1="166.0" y1="137.0" x2="498.0" y2="137.0" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="157.0" cy="137.0" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="142.0" font-size="13" fill="#191919" font-weight="bold">create selfsubjectreviews ×2 (do 00:26:25.915)</text>
+<text x="504.0" y="157.0" font-size="11.5" fill="#5c5c5c">SA dev:ci-deployer, HTTP 201</text>
+</g>
+<g><title>2026-12-29T00:26:25.293Z | audit | system:serviceaccount:dev:ci-deployer | get pods privesc | HTTP 404; IP 192.168.64.1; klient kubectl/v1.38.0; token JTI=708cd1db…; komunikat: pods "privesc" not found
+2026-12-29T00:26:25.328Z | audit | system:serviceaccount:dev:ci-deployer | get pods privesc | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0; token JTI=708cd1db…
+2026-12-29T00:26:25.331Z | audit | system:serviceaccount:dev:ci-deployer | watch pods privesc (początek sesji) | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0; token JTI=708cd1db…; auditID=3fc0c8f3
+2026-12-29T00:26:25.727Z | audit | system:serviceaccount:dev:ci-deployer | watch pods privesc (koniec sesji) | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0; token JTI=708cd1db…; trwało 0,396 s; auditID=3fc0c8f3
+2026-12-29T00:26:25.759Z | audit | system:serviceaccount:dev:ci-deployer | get pods privesc | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0; token JTI=708cd1db…
+2026-12-29T00:26:25.949Z | audit | system:serviceaccount:dev:ci-deployer | get pods privesc | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0; token JTI=427e4eb2…</title>
+<rect x="24" y="165.5" width="952" height="44.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="185.5" font-size="12" fill="#191919">00:26:25.293</text>
+<line x1="166.0" y1="181.5" x2="498.0" y2="181.5" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="157.0" cy="181.5" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="186.5" font-size="13" fill="#191919" font-weight="bold">odczyty ×5 (do 00:26:25.949)</text>
+<text x="504.0" y="201.5" font-size="11.5" fill="#5c5c5c">SA dev:ci-deployer: get pods privesc (404), get pods privesc ×3, watch pods privesc</text>
+</g>
+<g><title>2026-12-29T00:26:25.294Z | audit | system:serviceaccount:dev:ci-deployer | get namespaces dev | HTTP 403 (odmowa RBAC); IP 192.168.64.1; klient kubectl/v1.38.0; token JTI=708cd1db…; komunikat: namespaces "dev" is forbidden: User "system:serviceaccount:dev:ci-deployer" cannot get resource "namespaces" in API group "" in the namespace "dev"</title>
+<rect x="24" y="210.0" width="952" height="44.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="230.0" font-size="12" fill="#191919">00:26:25.294</text>
+<line x1="166.0" y1="226.0" x2="498.0" y2="226.0" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="157.0" cy="226.0" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="231.0" font-size="13" fill="#191919" font-weight="bold">get namespaces dev</text>
+<text x="504.0" y="246.0" font-size="11.5" fill="#5c5c5c">SA dev:ci-deployer, HTTP 403 (odmowa RBAC)</text>
+</g>
+<g><title>2026-12-29T00:26:25.294Z | audit | system:serviceaccount:dev:ci-deployer | create pods privesc | HTTP 201; IP 192.168.64.1; klient kubectl/v1.38.0; token JTI=708cd1db…; hostPID=true; kontener tool: privileged=true, obraz=busybox:1.37, polecenie=sleep infinity</title>
+<rect x="24" y="254.5" width="952" height="59.0" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="274.5" font-size="12" fill="#191919">00:26:25.294</text>
+<line x1="166.0" y1="270.5" x2="498.0" y2="270.5" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="157.0" cy="270.5" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="275.5" font-size="13" fill="#191919" font-weight="bold">create pods privesc</text>
+<text x="504.0" y="290.5" font-size="11.5" fill="#5c5c5c">SA dev:ci-deployer, HTTP 201; hostPID=true; kontener tool: privileged=true,</text>
+<text x="504.0" y="305.0" font-size="11.5" fill="#5c5c5c">obraz=busybox:1.37, polecenie=sleep infinity</text>
+</g>
+<g><title>2026-12-29T00:26:25.298Z | eventy | default-scheduler | Scheduled pod/privesc | z: default-scheduler-lima-k3s-server; Successfully assigned dev/privesc to k3s-agent-1</title>
+<rect x="24" y="313.5" width="952" height="44.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="333.5" font-size="12" fill="#191919">00:26:25.298</text>
+<line x1="240.0" y1="329.5" x2="498.0" y2="329.5" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="231.0" cy="329.5" r="6" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="334.5" font-size="13" fill="#191919" font-weight="bold">Scheduled pod/privesc</text>
+<text x="504.0" y="349.5" font-size="11.5" fill="#5c5c5c">Successfully assigned dev/privesc to k3s-agent-1</text>
+</g>
+<g><title>2026-12-29T00:26:25.669Z | eventy | kubelet | Pulled pod/privesc | z: k3s-agent-1; Container image "busybox:1.37" already present on machine and can be accessed by the pod</title>
+<rect x="24" y="358.0" width="952" height="59.0" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="378.0" font-size="12" fill="#191919">00:26:25.669</text>
+<line x1="240.0" y1="374.0" x2="498.0" y2="374.0" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="231.0" cy="374.0" r="6" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="379.0" font-size="13" fill="#191919" font-weight="bold">Pulled pod/privesc</text>
+<text x="504.0" y="394.0" font-size="11.5" fill="#5c5c5c">Container image "busybox:1.37" already present on machine and can be accessed by</text>
+<text x="504.0" y="408.5" font-size="11.5" fill="#5c5c5c">the pod</text>
+</g>
+<g><title>2026-12-29T00:26:25.681Z | eventy | kubelet | Created pod/privesc | z: k3s-agent-1; Container created</title>
+<rect x="24" y="417.0" width="952" height="44.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="437.0" font-size="12" fill="#191919">00:26:25.681</text>
+<line x1="240.0" y1="433.0" x2="498.0" y2="433.0" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="231.0" cy="433.0" r="6" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="438.0" font-size="13" fill="#191919" font-weight="bold">Created pod/privesc</text>
+<text x="504.0" y="453.0" font-size="11.5" fill="#5c5c5c">Container created</text>
+</g>
+<g><title>2026-12-29T00:26:25.716Z | tetragon | uid 0 / sleep | uruchomienie sleep | pod=privesc; kontener=tool; proces nadrzędny=containerd-shim-runc-v2; węzeł=k3s-agent-1; proces: /bin/sleep infinity</title>
+<rect x="24" y="461.5" width="952" height="44.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="481.5" font-size="12" fill="#191919">00:26:25.716</text>
+<line x1="388.0" y1="477.5" x2="498.0" y2="477.5" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="379.0" cy="477.5" r="6" fill="#7b61ff" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="482.5" font-size="13" fill="#191919" font-weight="bold">uruchomienie sleep</text>
+<text x="504.0" y="497.5" font-size="11.5" fill="#5c5c5c">proces: /bin/sleep infinity; węzeł=k3s-agent-1</text>
+</g>
+<g><title>2026-12-29T00:26:25.718Z | eventy | kubelet | Started pod/privesc | z: k3s-agent-1; Container started</title>
+<rect x="24" y="506.0" width="952" height="44.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="526.0" font-size="12" fill="#191919">00:26:25.718</text>
+<line x1="240.0" y1="522.0" x2="498.0" y2="522.0" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="231.0" cy="522.0" r="6" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="527.0" font-size="13" fill="#191919" font-weight="bold">Started pod/privesc</text>
+<text x="504.0" y="542.0" font-size="11.5" fill="#5c5c5c">Container started</text>
+</g>
+<g><title>2026-12-29T00:26:25.954Z | audit | system:serviceaccount:dev:ci-deployer | get pods/exec privesc (początek sesji) | HTTP 101; IP 192.168.64.1; klient kubectl/v1.38.0; token JTI=427e4eb2…; auditID=281d7c0f; polecenie: nsenter --target 1 --mount --uts --ipc --net --pid -- sh -c „echo "== jesteśmy na hoście =="¶hostname¶id¶echo "--- /etc/machine-id (tożsamość węzła) ---"; cat /etc/machine-id 2&gt;/dev/null¶echo "--- pierwsza linia /etc/shadow (dowód roota na hoście) ---"; head -n1 /etc/shadow 2&gt;/dev/null¶echo "--- token k3s (jeśli to węzeł-serwer) ---"; cat /var/lib/rancher/k3s/server/token 2&gt;/dev/null || echo "(brak: to węzeł-agent)"¶echo "--- persystencja: zostawiam marker /krycy-pwned-scenariusz1 ---"; echo "krycy $(date -u +%FT%TZ)" &gt; /krycy-pwned-scenariusz1; ls -l /krycy-pwned-scenariusz1”; kontener=tool
+2026-12-29T00:26:25.977Z | audit | system:serviceaccount:dev:ci-deployer | get pods/exec privesc (koniec sesji) | HTTP 101; IP 192.168.64.1; klient kubectl/v1.38.0; token JTI=427e4eb2…; trwało 0,024 s; auditID=281d7c0f; szczegóły jak we wpisie początku</title>
+<rect x="24" y="550.5" width="952" height="73.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="570.5" font-size="12" fill="#191919">00:26:25.954</text>
+<line x1="166.0" y1="566.5" x2="498.0" y2="566.5" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="157.0" cy="566.5" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="571.5" font-size="13" fill="#191919" font-weight="bold">get pods/exec privesc (sesja 0,024 s)</text>
+<text x="504.0" y="586.5" font-size="11.5" fill="#5c5c5c">SA dev:ci-deployer, HTTP 101; polecenie: nsenter --target 1 --mount --uts --ipc --net</text>
+<text x="504.0" y="601.0" font-size="11.5" fill="#5c5c5c">--pid -- sh -c „echo "== jesteśmy na hoście =="¶hostname¶id¶echo "---</text>
+<text x="504.0" y="615.5" font-size="11.5" fill="#5c5c5c">/etc/machine-id (tożsamość węzła) ---"; cat /etc/machine-id 2&gt;/dev/null¶echo "---…</text>
+</g>
+<g><title>2026-12-29T00:26:25.962Z | tetragon | uid 0 / 6 | uruchomienie 6 | pod=privesc; kontener=tool; w przestrzeni mnt hosta; proces nadrzędny=runc; węzeł=k3s-agent-1; proces: /proc/self/fd/6 init</title>
+<rect x="24" y="624.0" width="952" height="44.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="644.0" font-size="12" fill="#191919">00:26:25.962</text>
+<line x1="388.0" y1="640.0" x2="498.0" y2="640.0" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="379.0" cy="640.0" r="6" fill="#7b61ff" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="645.0" font-size="13" fill="#191919" font-weight="bold">uruchomienie 6</text>
+<text x="504.0" y="660.0" font-size="11.5" fill="#5c5c5c">proces: /proc/self/fd/6 init; węzeł=k3s-agent-1</text>
+</g>
+<g><title>2026-12-29T00:26:25.966Z | falco | root / nsenter | KRYCY Ucieczka z kontenera przez nsenter | [Critical]; pod=privesc; kontener=tool; węzeł=k3s-agent-1; ATT&amp;CK T1611; proces: nsenter --target 1 --mount --uts --ipc --net --pid -- sh -c ¶echo "== jesteśmy na hoście =="¶hostname¶id¶echo "--- /etc/machine-id (tożsamość węzła) ---"; cat /etc/machine-id 2&gt;/dev/null¶echo "--- pierwsza linia /etc/shadow (dowód roota na hoście) ---"; head -n1 /etc/shadow 2&gt;/dev/null¶echo "--- token k3s (jeśli to węzeł-serwer) ---"; cat /var/lib/rancher/k3s/server/token 2&gt;/dev/null || echo "(brak: to węzeł-agent)"¶echo "--- persystencja: zostawiam marker /krycy-pwned-scenariusz1 ---"; echo "krycy $(date -u +%FT%TZ)" &gt; /krycy-pwned-scenariusz1; ls -l /krycy-pwned-scenariusz1
+2026-12-29T00:26:25.967Z | falco | root / nsenter | KRYCY Ucieczka z kontenera przez nsenter | [Critical]; pod=privesc; kontener=tool; węzeł=k3s-agent-1; ATT&amp;CK T1611; proces: nsenter --target 1 --mount --uts --ipc --net --pid -- sh -c ¶echo "== jesteśmy na hoście =="¶hostname¶id¶echo "--- /etc/machine-id (tożsamość węzła) ---"; cat /etc/machine-id 2&gt;/dev/null¶echo "--- pierwsza linia /etc/shadow (dowód roota na hoście) ---"; head -n1 /etc/shadow 2&gt;/dev/null¶echo "--- token k3s (jeśli to węzeł-serwer) ---"; cat /var/lib/rancher/k3s/server/token 2&gt;/dev/null || echo "(brak: to węzeł-agent)"¶echo "--- persystencja: zostawiam marker /krycy-pwned-scenariusz1 ---"; echo "krycy $(date -u +%FT%TZ)" &gt; /krycy-pwned-scenariusz1; ls -l /krycy-pwned-scenariusz1
+2026-12-29T00:26:25.967Z | falco | root / nsenter | KRYCY Ucieczka z kontenera przez nsenter | [Critical]; pod=privesc; kontener=tool; węzeł=k3s-agent-1; ATT&amp;CK T1611; proces: nsenter --target 1 --mount --uts --ipc --net --pid -- sh -c ¶echo "== jesteśmy na hoście =="¶hostname¶id¶echo "--- /etc/machine-id (tożsamość węzła) ---"; cat /etc/machine-id 2&gt;/dev/null¶echo "--- pierwsza linia /etc/shadow (dowód roota na hoście) ---"; head -n1 /etc/shadow 2&gt;/dev/null¶echo "--- token k3s (jeśli to węzeł-serwer) ---"; cat /var/lib/rancher/k3s/server/token 2&gt;/dev/null || echo "(brak: to węzeł-agent)"¶echo "--- persystencja: zostawiam marker /krycy-pwned-scenariusz1 ---"; echo "krycy $(date -u +%FT%TZ)" &gt; /krycy-pwned-scenariusz1; ls -l /krycy-pwned-scenariusz1
+2026-12-29T00:26:25.967Z | falco | root / nsenter | KRYCY Ucieczka z kontenera przez nsenter | [Critical]; pod=privesc; kontener=tool; węzeł=k3s-agent-1; ATT&amp;CK T1611; proces: nsenter --target 1 --mount --uts --ipc --net --pid -- sh -c ¶echo "== jesteśmy na hoście =="¶hostname¶id¶echo "--- /etc/machine-id (tożsamość węzła) ---"; cat /etc/machine-id 2&gt;/dev/null¶echo "--- pierwsza linia /etc/shadow (dowód roota na hoście) ---"; head -n1 /etc/shadow 2&gt;/dev/null¶echo "--- token k3s (jeśli to węzeł-serwer) ---"; cat /var/lib/rancher/k3s/server/token 2&gt;/dev/null || echo "(brak: to węzeł-agent)"¶echo "--- persystencja: zostawiam marker /krycy-pwned-scenariusz1 ---"; echo "krycy $(date -u +%FT%TZ)" &gt; /krycy-pwned-scenariusz1; ls -l /krycy-pwned-scenariusz1</title>
+<rect x="24" y="668.5" width="952" height="73.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="688.5" font-size="12" fill="#191919">00:26:25.966</text>
+<line x1="314.0" y1="684.5" x2="498.0" y2="684.5" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="305.0" cy="684.5" r="6" fill="#ee7fac" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="689.5" font-size="13" fill="#191919" font-weight="bold">KRYCY Ucieczka z kontenera przez nsenter ×4 (do 00:26:25.967)</text>
+<text x="504.0" y="704.5" font-size="11.5" fill="#5c5c5c">[Critical]; proces: nsenter --target 1 --mount --uts --ipc --net --pid -- sh -c ¶echo "==</text>
+<text x="504.0" y="719.0" font-size="11.5" fill="#5c5c5c">jesteśmy na hoście =="¶hostname¶id¶echo "--- /etc/machine-id (tożsamość węzła)</text>
+<text x="504.0" y="733.5" font-size="11.5" fill="#5c5c5c">---"; cat /etc/machine-id 2&gt;/dev/null¶echo "--- pierwsza linia /etc/shadow (dowód…</text>
+</g>
+<g><title>2026-12-29T00:26:25.966Z | tetragon | uid 0 / nsenter | uruchomienie nsenter | pod=privesc; kontener=tool; proces nadrzędny=containerd-shim-runc-v2; węzeł=k3s-agent-1; proces: /bin/nsenter --target 1 --mount --uts --ipc --net --pid -- sh -c "¶echo "== jesteśmy na hoście =="¶hostname¶id¶echo "--- /etc/machine-id (tożsamość węzła) ---"; cat /etc/machine-id 2&gt;/dev/null¶echo "--- pierwsza linia /etc/shadow (dowód roota na hoście) ---"; head -n1 /etc/shadow 2&gt;/dev/null¶echo "--- token k3s (jeśli to węzeł-serwer) ---"; cat /var/lib/rancher/k3s/server/token 2&gt;/dev/null || echo "(brak: to węzeł-agent)"¶echo "--- persystencja: zostawiam marker /krycy-pwned-scenariusz1 ---"; echo "krycy $(date -u +%FT%TZ)" &gt; /krycy-pwned-scenariusz1; ls -l /krycy-pwned-scenariusz1¶"</title>
+<rect x="24" y="742.0" width="952" height="73.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="762.0" font-size="12" fill="#191919">00:26:25.966</text>
+<line x1="388.0" y1="758.0" x2="498.0" y2="758.0" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="379.0" cy="758.0" r="6" fill="#7b61ff" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="763.0" font-size="13" fill="#191919" font-weight="bold">uruchomienie nsenter</text>
+<text x="504.0" y="778.0" font-size="11.5" fill="#5c5c5c">proces: /bin/nsenter --target 1 --mount --uts --ipc --net --pid -- sh -c "¶echo "==</text>
+<text x="504.0" y="792.5" font-size="11.5" fill="#5c5c5c">jesteśmy na hoście =="¶hostname¶id¶echo "--- /etc/machine-id (tożsamość węzła)</text>
+<text x="504.0" y="807.0" font-size="11.5" fill="#5c5c5c">---"; cat /etc/machine-id 2&gt;/dev/null¶echo "--- pierwsza linia /etc/shadow (dowód…</text>
+</g>
+<g><title>2026-12-29T00:26:25.967Z | tetragon | uid 0 / nsenter | KRYCY: setns() z kontenera (T1611) | pod=privesc; kontener=tool; proces nadrzędny=containerd-shim-runc-v2; węzeł=k3s-agent-1; ATT&amp;CK T1611; proces: /bin/nsenter --target 1 --mount --uts --ipc --net --pid -- sh -c "¶echo "== jesteśmy na hoście =="¶hostname¶id¶echo "--- /etc/machine-id (tożsamość węzła) ---"; cat /etc/machine-id 2&gt;/dev/null¶echo "--- pierwsza linia /etc/shadow (dowód roota na hoście) ---"; head -n1 /etc/shadow 2&gt;/dev/null¶echo "--- token k3s (jeśli to węzeł-serwer) ---"; cat /var/lib/rancher/k3s/server/token 2&gt;/dev/null || echo "(brak: to węzeł-agent)"¶echo "--- persystencja: zostawiam marker /krycy-pwned-scenariusz1 ---"; echo "krycy $(date -u +%FT%TZ)" &gt; /krycy-pwned-scenariusz1; ls -l /krycy-pwned-scenariusz1¶"; __arm64_sys_setns(3, 134217728)
+2026-12-29T00:26:25.967Z | tetragon | uid 0 / nsenter | KRYCY: setns() z kontenera (T1611) | pod=privesc; kontener=tool; proces nadrzędny=containerd-shim-runc-v2; węzeł=k3s-agent-1; ATT&amp;CK T1611; proces: /bin/nsenter --target 1 --mount --uts --ipc --net --pid -- sh -c "¶echo "== jesteśmy na hoście =="¶hostname¶id¶echo "--- /etc/machine-id (tożsamość węzła) ---"; cat /etc/machine-id 2&gt;/dev/null¶echo "--- pierwsza linia /etc/shadow (dowód roota na hoście) ---"; head -n1 /etc/shadow 2&gt;/dev/null¶echo "--- token k3s (jeśli to węzeł-serwer) ---"; cat /var/lib/rancher/k3s/server/token 2&gt;/dev/null || echo "(brak: to węzeł-agent)"¶echo "--- persystencja: zostawiam marker /krycy-pwned-scenariusz1 ---"; echo "krycy $(date -u +%FT%TZ)" &gt; /krycy-pwned-scenariusz1; ls -l /krycy-pwned-scenariusz1¶"; __arm64_sys_setns(4, 67108864)
+2026-12-29T00:26:25.967Z | tetragon | uid 0 / nsenter | KRYCY: setns() z kontenera (T1611) | pod=privesc; kontener=tool; proces nadrzędny=containerd-shim-runc-v2; węzeł=k3s-agent-1; ATT&amp;CK T1611; proces: /bin/nsenter --target 1 --mount --uts --ipc --net --pid -- sh -c "¶echo "== jesteśmy na hoście =="¶hostname¶id¶echo "--- /etc/machine-id (tożsamość węzła) ---"; cat /etc/machine-id 2&gt;/dev/null¶echo "--- pierwsza linia /etc/shadow (dowód roota na hoście) ---"; head -n1 /etc/shadow 2&gt;/dev/null¶echo "--- token k3s (jeśli to węzeł-serwer) ---"; cat /var/lib/rancher/k3s/server/token 2&gt;/dev/null || echo "(brak: to węzeł-agent)"¶echo "--- persystencja: zostawiam marker /krycy-pwned-scenariusz1 ---"; echo "krycy $(date -u +%FT%TZ)" &gt; /krycy-pwned-scenariusz1; ls -l /krycy-pwned-scenariusz1¶"; __arm64_sys_setns(5, 1073741824)
+2026-12-29T00:26:25.967Z | tetragon | uid 0 / nsenter | KRYCY: setns() z kontenera (T1611) | pod=privesc; kontener=tool; proces nadrzędny=containerd-shim-runc-v2; węzeł=k3s-agent-1; ATT&amp;CK T1611; proces: /bin/nsenter --target 1 --mount --uts --ipc --net --pid -- sh -c "¶echo "== jesteśmy na hoście =="¶hostname¶id¶echo "--- /etc/machine-id (tożsamość węzła) ---"; cat /etc/machine-id 2&gt;/dev/null¶echo "--- pierwsza linia /etc/shadow (dowód roota na hoście) ---"; head -n1 /etc/shadow 2&gt;/dev/null¶echo "--- token k3s (jeśli to węzeł-serwer) ---"; cat /var/lib/rancher/k3s/server/token 2&gt;/dev/null || echo "(brak: to węzeł-agent)"¶echo "--- persystencja: zostawiam marker /krycy-pwned-scenariusz1 ---"; echo "krycy $(date -u +%FT%TZ)" &gt; /krycy-pwned-scenariusz1; ls -l /krycy-pwned-scenariusz1¶"; __arm64_sys_setns(6, 536870912)
+2026-12-29T00:26:25.967Z | tetragon | uid 0 / nsenter | KRYCY: setns() z kontenera (T1611) | pod=privesc; kontener=tool; proces nadrzędny=containerd-shim-runc-v2; węzeł=k3s-agent-1; ATT&amp;CK T1611; proces: /bin/nsenter --target 1 --mount --uts --ipc --net --pid -- sh -c "¶echo "== jesteśmy na hoście =="¶hostname¶id¶echo "--- /etc/machine-id (tożsamość węzła) ---"; cat /etc/machine-id 2&gt;/dev/null¶echo "--- pierwsza linia /etc/shadow (dowód roota na hoście) ---"; head -n1 /etc/shadow 2&gt;/dev/null¶echo "--- token k3s (jeśli to węzeł-serwer) ---"; cat /var/lib/rancher/k3s/server/token 2&gt;/dev/null || echo "(brak: to węzeł-agent)"¶echo "--- persystencja: zostawiam marker /krycy-pwned-scenariusz1 ---"; echo "krycy $(date -u +%FT%TZ)" &gt; /krycy-pwned-scenariusz1; ls -l /krycy-pwned-scenariusz1¶"; __arm64_sys_setns(7, 131072)</title>
+<rect x="24" y="815.5" width="952" height="73.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="835.5" font-size="12" fill="#191919">00:26:25.967</text>
+<line x1="388.0" y1="831.5" x2="498.0" y2="831.5" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="379.0" cy="831.5" r="6" fill="#7b61ff" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="836.5" font-size="13" fill="#191919" font-weight="bold">KRYCY: setns() z kontenera (T1611) ×5</text>
+<text x="504.0" y="851.5" font-size="11.5" fill="#5c5c5c">szczegóły pierwszego z 5; proces: /bin/nsenter --target 1 --mount --uts --ipc --net</text>
+<text x="504.0" y="866.0" font-size="11.5" fill="#5c5c5c">--pid -- sh -c "¶echo "== jesteśmy na hoście =="¶hostname¶id¶echo "---</text>
+<text x="504.0" y="880.5" font-size="11.5" fill="#5c5c5c">/etc/machine-id (tożsamość węzła) ---"; cat /etc/machine-id 2&gt;/dev/null¶echo "---…</text>
+</g>
+<g><title>2026-12-29T00:26:25.967Z | tetragon | uid 0 / sh | uruchomienie sh | pod=privesc; kontener=tool; w przestrzeni mnt hosta; proces nadrzędny=nsenter; węzeł=k3s-agent-1; proces: /usr/bin/sh -c "¶echo "== jesteśmy na hoście =="¶hostname¶id¶echo "--- /etc/machine-id (tożsamość węzła) ---"; cat /etc/machine-id 2&gt;/dev/null¶echo "--- pierwsza linia /etc/shadow (dowód roota na hoście) ---"; head -n1 /etc/shadow 2&gt;/dev/null¶echo "--- token k3s (jeśli to węzeł-serwer) ---"; cat /var/lib/rancher/k3s/server/token 2&gt;/dev/null || echo "(brak: to węzeł-agent)"¶echo "--- persystencja: zostawiam marker /krycy-pwned-scenariusz1 ---"; echo "krycy $(date -u +%FT%TZ)" &gt; /krycy-pwned-scenariusz1; ls -l /krycy-pwned-scenariusz1¶"</title>
+<rect x="24" y="889.0" width="952" height="73.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="909.0" font-size="12" fill="#191919">00:26:25.967</text>
+<line x1="388.0" y1="905.0" x2="498.0" y2="905.0" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="379.0" cy="905.0" r="6" fill="#7b61ff" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="910.0" font-size="13" fill="#191919" font-weight="bold">uruchomienie sh</text>
+<text x="504.0" y="925.0" font-size="11.5" fill="#5c5c5c">proces: /usr/bin/sh -c "¶echo "== jesteśmy na hoście =="¶hostname¶id¶echo "---</text>
+<text x="504.0" y="939.5" font-size="11.5" fill="#5c5c5c">/etc/machine-id (tożsamość węzła) ---"; cat /etc/machine-id 2&gt;/dev/null¶echo "---</text>
+<text x="504.0" y="954.0" font-size="11.5" fill="#5c5c5c">pierwsza linia /etc/shadow (dowód roota na hoście) ---"; head -n1 /etc/shadow…</text>
+</g>
+<g><title>2026-12-29T00:26:25.968Z | tetragon | uid 0 / hostname | uruchomienie hostname | pod=privesc; kontener=tool; w przestrzeni mnt hosta; proces nadrzędny=sh; węzeł=k3s-agent-1; proces: /usr/bin/hostname</title>
+<rect x="24" y="962.5" width="952" height="44.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="982.5" font-size="12" fill="#191919">00:26:25.968</text>
+<line x1="388.0" y1="978.5" x2="498.0" y2="978.5" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="379.0" cy="978.5" r="6" fill="#7b61ff" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="983.5" font-size="13" fill="#191919" font-weight="bold">uruchomienie hostname</text>
+<text x="504.0" y="998.5" font-size="11.5" fill="#5c5c5c">proces: /usr/bin/hostname; węzeł=k3s-agent-1</text>
+</g>
+<g><title>2026-12-29T00:26:25.968Z | tetragon | uid 0 / id | uruchomienie id | pod=privesc; kontener=tool; w przestrzeni mnt hosta; proces nadrzędny=sh; węzeł=k3s-agent-1; proces: /usr/bin/id</title>
+<rect x="24" y="1007.0" width="952" height="44.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="1027.0" font-size="12" fill="#191919">00:26:25.968</text>
+<line x1="388.0" y1="1023.0" x2="498.0" y2="1023.0" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="379.0" cy="1023.0" r="6" fill="#7b61ff" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="1028.0" font-size="13" fill="#191919" font-weight="bold">uruchomienie id</text>
+<text x="504.0" y="1043.0" font-size="11.5" fill="#5c5c5c">proces: /usr/bin/id; węzeł=k3s-agent-1</text>
+</g>
+<g><title>2026-12-29T00:26:25.969Z | tetragon | uid 0 / cat | uruchomienie cat | pod=privesc; kontener=tool; w przestrzeni mnt hosta; proces nadrzędny=sh; węzeł=k3s-agent-1; proces: /usr/bin/cat /etc/machine-id
+2026-12-29T00:26:25.970Z | tetragon | uid 0 / cat | uruchomienie cat | pod=privesc; kontener=tool; w przestrzeni mnt hosta; proces nadrzędny=sh; węzeł=k3s-agent-1; proces: /usr/bin/cat /var/lib/rancher/k3s/server/token</title>
+<rect x="24" y="1051.5" width="952" height="44.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="1071.5" font-size="12" fill="#191919">00:26:25.969</text>
+<line x1="388.0" y1="1067.5" x2="498.0" y2="1067.5" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="379.0" cy="1067.5" r="6" fill="#7b61ff" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="1072.5" font-size="13" fill="#191919" font-weight="bold">uruchomienie cat ×2 (do 00:26:25.970)</text>
+<text x="504.0" y="1087.5" font-size="11.5" fill="#5c5c5c">szczegóły pierwszego z 2; proces: /usr/bin/cat /etc/machine-id; węzeł=k3s-agent-1</text>
+</g>
+<g><title>2026-12-29T00:26:25.970Z | tetragon | uid 0 / head | uruchomienie head | pod=privesc; kontener=tool; w przestrzeni mnt hosta; proces nadrzędny=sh; węzeł=k3s-agent-1; proces: /usr/bin/head -n1 /etc/shadow</title>
+<rect x="24" y="1096.0" width="952" height="44.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="1116.0" font-size="12" fill="#191919">00:26:25.970</text>
+<line x1="388.0" y1="1112.0" x2="498.0" y2="1112.0" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="379.0" cy="1112.0" r="6" fill="#7b61ff" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="1117.0" font-size="13" fill="#191919" font-weight="bold">uruchomienie head</text>
+<text x="504.0" y="1132.0" font-size="11.5" fill="#5c5c5c">proces: /usr/bin/head -n1 /etc/shadow; węzeł=k3s-agent-1</text>
+</g>
+<g><title>2026-12-29T00:26:25.970Z | falco | root / head | Read sensitive file untrusted | [Warning]; pod=privesc; kontener=tool; proces nadrzędny=sh; węzeł=k3s-agent-1; ATT&amp;CK T1555; proces: head -n1 /etc/shadow; plik/połączenie: /etc/shadow</title>
+<rect x="24" y="1140.5" width="952" height="59.0" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="1160.5" font-size="12" fill="#191919">00:26:25.970</text>
+<line x1="314.0" y1="1156.5" x2="498.0" y2="1156.5" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="305.0" cy="1156.5" r="6" fill="#ee7fac" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="1161.5" font-size="13" fill="#191919" font-weight="bold">Read sensitive file untrusted</text>
+<text x="504.0" y="1176.5" font-size="11.5" fill="#5c5c5c">[Warning]; proces: head -n1 /etc/shadow; plik/połączenie: /etc/shadow;</text>
+<text x="504.0" y="1191.0" font-size="11.5" fill="#5c5c5c">węzeł=k3s-agent-1</text>
+</g>
+<g><title>2026-12-29T00:26:25.970Z | host | root | plik hosta zmieniony: /krycy-pwned-scenariusz1 | węzeł=k3s-agent-1; tryb=644, 27 B; lista plików nie mówi, który pod go zmienił</title>
+<rect x="24" y="1199.5" width="952" height="44.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="1219.5" font-size="12" fill="#191919">00:26:25.970</text>
+<line x1="462.0" y1="1215.5" x2="498.0" y2="1215.5" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="453.0" cy="1215.5" r="6" fill="#008a17" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="1220.5" font-size="13" fill="#191919" font-weight="bold">plik hosta zmieniony: /krycy-pwned-scenariusz1</text>
+<text x="504.0" y="1235.5" font-size="11.5" fill="#5c5c5c">węzeł=k3s-agent-1</text>
+</g>
+<g><title>2026-12-29T00:26:25.971Z | tetragon | uid 0 / date | uruchomienie date | pod=privesc; kontener=tool; w przestrzeni mnt hosta; proces nadrzędny=sh; węzeł=k3s-agent-1; proces: /usr/bin/date -u +%FT%TZ</title>
+<rect x="24" y="1244.0" width="952" height="44.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="1264.0" font-size="12" fill="#191919">00:26:25.971</text>
+<line x1="388.0" y1="1260.0" x2="498.0" y2="1260.0" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="379.0" cy="1260.0" r="6" fill="#7b61ff" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="1265.0" font-size="13" fill="#191919" font-weight="bold">uruchomienie date</text>
+<text x="504.0" y="1280.0" font-size="11.5" fill="#5c5c5c">proces: /usr/bin/date -u +%FT%TZ; węzeł=k3s-agent-1</text>
+</g>
+<g><title>2026-12-29T00:26:25.971Z | tetragon | uid 0 / ls | uruchomienie ls | pod=privesc; kontener=tool; w przestrzeni mnt hosta; proces nadrzędny=sh; węzeł=k3s-agent-1; proces: /usr/bin/ls -l /krycy-pwned-scenariusz1</title>
+<rect x="24" y="1288.5" width="952" height="44.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="1308.5" font-size="12" fill="#191919">00:26:25.971</text>
+<line x1="388.0" y1="1304.5" x2="498.0" y2="1304.5" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="379.0" cy="1304.5" r="6" fill="#7b61ff" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="1309.5" font-size="13" fill="#191919" font-weight="bold">uruchomienie ls</text>
+<text x="504.0" y="1324.5" font-size="11.5" fill="#5c5c5c">proces: /usr/bin/ls -l /krycy-pwned-scenariusz1; węzeł=k3s-agent-1</text>
+</g>
+<text x="500.0" y="1351.0" font-size="11" fill="#5c5c5c" text-anchor="middle">przerwa 27 s</text>
+<g><title>2026-12-29T00:26:53.560Z | audit | system:serviceaccount:dev:ci-deployer | create selfsubjectreviews | HTTP 201; IP 192.168.64.1; klient kubectl/v1.38.0; token JTI=06109d0a…</title>
+<rect x="24" y="1361.0" width="952" height="44.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="1381.0" font-size="12" fill="#191919">00:26:53.560</text>
+<line x1="166.0" y1="1377.0" x2="498.0" y2="1377.0" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="157.0" cy="1377.0" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="1382.0" font-size="13" fill="#191919" font-weight="bold">create selfsubjectreviews</text>
+<text x="504.0" y="1397.0" font-size="11.5" fill="#5c5c5c">SA dev:ci-deployer, HTTP 201</text>
+</g>
+<g><title>2026-12-29T00:26:53.595Z | eventy | kubelet | Killing pod/privesc | z: k3s-agent-1; Stopping container tool</title>
+<rect x="24" y="1405.5" width="952" height="44.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="1425.5" font-size="12" fill="#191919">00:26:53.595</text>
+<line x1="240.0" y1="1421.5" x2="498.0" y2="1421.5" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="231.0" cy="1421.5" r="6" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="1426.5" font-size="13" fill="#191919" font-weight="bold">Killing pod/privesc</text>
+<text x="504.0" y="1441.5" font-size="11.5" fill="#5c5c5c">Stopping container tool</text>
+</g>
+<g><title>2026-12-29T00:26:53.596Z | audit | system:serviceaccount:dev:ci-deployer | delete pods privesc | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0; token JTI=06109d0a…</title>
+<rect x="24" y="1450.0" width="952" height="44.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="1470.0" font-size="12" fill="#191919">00:26:53.596</text>
+<line x1="166.0" y1="1466.0" x2="498.0" y2="1466.0" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="157.0" cy="1466.0" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="1471.0" font-size="13" fill="#191919" font-weight="bold">delete pods privesc</text>
+<text x="504.0" y="1486.0" font-size="11.5" fill="#5c5c5c">SA dev:ci-deployer, HTTP 200</text>
+</g>
+<g><title>2026-12-29T00:26:53.598Z | audit | system:serviceaccount:dev:ci-deployer | get pods privesc | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0; token JTI=06109d0a…
+2026-12-29T00:26:53.601Z | audit | system:serviceaccount:dev:ci-deployer | watch pods privesc (początek sesji) | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0; token JTI=06109d0a…; auditID=d0f885b9
+2026-12-29T00:26:54.079Z | audit | system:serviceaccount:dev:ci-deployer | watch pods privesc (koniec sesji) | HTTP 200; IP 192.168.64.1; klient kubectl/v1.38.0; token JTI=06109d0a…; trwało 0,478 s; auditID=d0f885b9</title>
+<rect x="24" y="1494.5" width="952" height="44.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="1514.5" font-size="12" fill="#191919">00:26:53.598</text>
+<line x1="166.0" y1="1510.5" x2="498.0" y2="1510.5" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="157.0" cy="1510.5" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="504.0" y="1515.5" font-size="13" fill="#191919" font-weight="bold">odczyty ×2 (do 00:26:53.601)</text>
+<text x="504.0" y="1530.5" font-size="11.5" fill="#5c5c5c">SA dev:ci-deployer: get pods privesc, watch pods privesc</text>
+</g>
+</svg>

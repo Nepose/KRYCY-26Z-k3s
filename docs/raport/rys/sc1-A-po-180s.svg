@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="462" viewBox="0 0 1000 462" font-family="Helvetica, Arial, 'Liberation Sans', sans-serif" role="img" xml:lang="pl">
+<title>Oś czasu incydentu: namespace dev, pod privesc (faza A)</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<line x1="157.0" y1="137" x2="157.0" y2="438.0" stroke="#dcdcdc" stroke-width="1"/>
+<line x1="231.0" y1="137" x2="231.0" y2="438.0" stroke="#dcdcdc" stroke-width="1"/>
+<rect x="24" y="363.5" width="952" height="20" fill="#f3f3f3"/>
+<text x="24.0" y="38.0" font-size="17" fill="#191919" font-weight="bold">Oś czasu incydentu: namespace dev, pod privesc (faza A)</text>
+<text x="24.0" y="59.0" font-size="12" fill="#5c5c5c">2026-12-28. Czas UTC, oś nieliniowa (przerwy opisane). Wpisów: 6.</text>
+<text x="24.0" y="75.0" font-size="12" fill="#191919" font-weight="bold">Brak danych w paczce: audit log API servera, Falco, Tetragon.</text>
+<text x="24.0" y="127.0" font-size="11" fill="#5c5c5c">Czas</text>
+<text x="157.0" y="113.0" font-size="11" fill="#191919" font-weight="bold" text-anchor="middle">Eventy</text>
+<text x="157.0" y="127.0" font-size="11" fill="#191919" font-weight="bold" text-anchor="middle">K8s</text>
+<text x="231.0" y="113.0" font-size="11" fill="#191919" font-weight="bold" text-anchor="middle">Pliki</text>
+<text x="231.0" y="127.0" font-size="11" fill="#191919" font-weight="bold" text-anchor="middle">hosta</text>
+<text x="282.0" y="127.0" font-size="11" fill="#5c5c5c">Co się stało</text>
+<g><title>2026-12-28T23:05:41.925Z | eventy | default-scheduler | Scheduled pod/privesc | z: default-scheduler-lima-k3s-server; Successfully assigned dev/privesc to k3s-agent-1</title>
+<rect x="24" y="137.0" width="952" height="44.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="157.0" font-size="12" fill="#191919">23:05:41.925</text>
+<line x1="166.0" y1="153.0" x2="276.0" y2="153.0" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="157.0" cy="153.0" r="6" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<text x="282.0" y="158.0" font-size="13" fill="#191919" font-weight="bold">Scheduled pod/privesc</text>
+<text x="282.0" y="173.0" font-size="11.5" fill="#5c5c5c">Successfully assigned dev/privesc to k3s-agent-1</text>
+</g>
+<g><title>2026-12-28T23:05:42.267Z | eventy | kubelet | Pulled pod/privesc | z: k3s-agent-1; Container image "busybox:1.37" already present on machine and can be accessed by the pod</title>
+<rect x="24" y="181.5" width="952" height="44.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="201.5" font-size="12" fill="#191919">23:05:42.267</text>
+<line x1="166.0" y1="197.5" x2="276.0" y2="197.5" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="157.0" cy="197.5" r="6" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<text x="282.0" y="202.5" font-size="13" fill="#191919" font-weight="bold">Pulled pod/privesc</text>
+<text x="282.0" y="217.5" font-size="11.5" fill="#5c5c5c">Container image "busybox:1.37" already present on machine and can be accessed by the pod</text>
+</g>
+<g><title>2026-12-28T23:05:42.275Z | eventy | kubelet | Created pod/privesc | z: k3s-agent-1; Container created</title>
+<rect x="24" y="226.0" width="952" height="44.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="246.0" font-size="12" fill="#191919">23:05:42.275</text>
+<line x1="166.0" y1="242.0" x2="276.0" y2="242.0" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="157.0" cy="242.0" r="6" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<text x="282.0" y="247.0" font-size="13" fill="#191919" font-weight="bold">Created pod/privesc</text>
+<text x="282.0" y="262.0" font-size="11.5" fill="#5c5c5c">Container created</text>
+</g>
+<g><title>2026-12-28T23:05:42.309Z | eventy | kubelet | Started pod/privesc | z: k3s-agent-1; Container started</title>
+<rect x="24" y="270.5" width="952" height="44.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="290.5" font-size="12" fill="#191919">23:05:42.309</text>
+<line x1="166.0" y1="286.5" x2="276.0" y2="286.5" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="157.0" cy="286.5" r="6" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<text x="282.0" y="291.5" font-size="13" fill="#191919" font-weight="bold">Started pod/privesc</text>
+<text x="282.0" y="306.5" font-size="11.5" fill="#5c5c5c">Container started</text>
+</g>
+<g><title>2026-12-28T23:05:42.558Z | host | root | plik hosta zmieniony: /krycy-pwned-scenariusz1 | węzeł=k3s-agent-1; tryb=644, 27 B; lista plików nie mówi, który pod go zmienił</title>
+<rect x="24" y="315.0" width="952" height="44.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="335.0" font-size="12" fill="#191919">23:05:42.558</text>
+<line x1="240.0" y1="331.0" x2="276.0" y2="331.0" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="231.0" cy="331.0" r="6" fill="#008a17" stroke="#ffffff" stroke-width="2"/>
+<text x="282.0" y="336.0" font-size="13" fill="#191919" font-weight="bold">plik hosta zmieniony: /krycy-pwned-scenariusz1</text>
+<text x="282.0" y="351.0" font-size="11.5" fill="#5c5c5c">węzeł=k3s-agent-1</text>
+</g>
+<text x="500.0" y="377.5" font-size="11" fill="#5c5c5c" text-anchor="middle">przerwa 27 s</text>
+<g><title>2026-12-28T23:06:09.660Z | eventy | kubelet | Killing pod/privesc | z: k3s-agent-1; Stopping container tool</title>
+<rect x="24" y="387.5" width="952" height="44.5" fill="#ffffff" fill-opacity="0"/>
+<text x="24.0" y="407.5" font-size="12" fill="#191919">23:06:09.660</text>
+<line x1="166.0" y1="403.5" x2="276.0" y2="403.5" stroke="#dcdcdc" stroke-width="1"/>
+<circle cx="157.0" cy="403.5" r="6" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<text x="282.0" y="408.5" font-size="13" fill="#191919" font-weight="bold">Killing pod/privesc</text>
+<text x="282.0" y="423.5" font-size="11.5" fill="#5c5c5c">Stopping container tool</text>
+</g>
+</svg>
